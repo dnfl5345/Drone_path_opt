@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# 대용량/제3자 원자료 (스크립트로 재다운로드)
+data/raw/*.tif
+data/raw/overture_buildings*.json
+data/raw/cmu_m100_flight_level.csv
+*.pdf
+results/*_partial.pkl
+dist/
+build/
+*.egg-info/
+# 사용자가 만든 지역 (dpo-site create / 3D 화면 '새 지역') – PC 마다 다시 만든다
+sites/
+data/processed/site_grid_r[0-9]*.npz
+data/raw/gfs_r[0-9]*_*.npz
