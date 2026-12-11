@@ -1,0 +1,64 @@
+{
+ "f07_scene": {
+  "company": {
+   "planned_clear_A": 1.0,
+   "planned_clear_B": 1.49,
+   "length_one_way": 35.35,
+   "actual_min": {
+    "F07": 0.95,
+    "F08": 0.92,
+    "F09": 0.77,
+    "F05": 0.73
+   }
+  },
+  "field_mode": {
+   "planned_clear_A": 2.11,
+   "planned_clear_B": 2.07,
+   "length_one_way": 36.9,
+   "n_waypoints": 6,
+   "time_s": 54.0,
+   "mah": 315.9,
+   "goal_moved": {
+    "original": [
+     35.0207114,
+     128.3890769
+    ],
+    "moved": [
+     35.02070619,
+     128.38907638
+    ],
+    "shift_m": 0.58
+   },
+   "worst_case_actual": 1.69
+  },
+  "note": "worst_case_actual = 계획 이격 − 11/27 회피 비행에서 잰 최대 경로 이탈 0.38 m"
+ },
+ "runway_random": {
+  "n": 200,
+  "ok": 176,
+  "no_path": 0,
+  "goal_in_buffer": 24,
+  "start_in_buffer": 0,
+  "min_margin_ok": 176,
+  "t_ms_median": 13.3,
+  "t_ms_max": 56.9
+ },
+ "runway_assumed": [
+  [
+   35.02016560823238,
+   128.38910031441378
+  ],
+  [
+   35.02195265529146,
+   128.38887402167634
+  ],
+  [
+   35.02197118748167,
+   128.38909223429252
+  ],
+  [
+   35.02018414042259,
+   128.38931852702993
+  ]
+ ]
+}

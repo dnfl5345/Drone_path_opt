@@ -1,0 +1,401 @@
+{
+ "flights": [
+  {
+   "file": "FC로그_00000017.BIN",
+   "alt": 15.0,
+   "speed": 5.0,
+   "wind": [
+    2.71,
+    3.23
+   ],
+   "actual": 470.6,
+   "base": 486.6,
+   "wind_pred": 480.2,
+   "err_base": 3.4,
+   "err_wind": 2.04,
+   "cruise_actual": 238.2,
+   "cruise_base": 250.3,
+   "cruise_wind": 243.9,
+   "legs": [
+    {
+     "hdg": 354.6,
+     "amps": 21.37,
+     "va": 4.25
+    },
+    {
+     "hdg": 174.3,
+     "amps": 18.61,
+     "va": 8.06
+    }
+   ]
+  },
+  {
+   "file": "FC로그_00000018.BIN",
+   "alt": 15.0,
+   "speed": 3.0,
+   "wind": [
+    2.78,
+    3.31
+   ],
+   "actual": 689.4,
+   "base": 677.8,
+   "wind_pred": 683.4,
+   "err_base": -1.7,
+   "err_wind": -0.88,
+   "cruise_actual": 444.6,
+   "cruise_base": 443.0,
+   "cruise_wind": 448.6,
+   "legs": [
+    {
+     "hdg": 354.1,
+     "amps": 21.74,
+     "va": 3.62
+    },
+    {
+     "hdg": 174.1,
+     "amps": 19.82,
+     "va": 6.5
+    }
+   ]
+  },
+  {
+   "file": "FC로그_00000019.BIN",
+   "alt": 15.0,
+   "speed": 5.0,
+   "wind": [
+    2.82,
+    3.34
+   ],
+   "actual": 531.7,
+   "base": 524.5,
+   "wind_pred": 515.3,
+   "err_base": -1.36,
+   "err_wind": -3.09,
+   "cruise_actual": 289.2,
+   "cruise_base": 289.8,
+   "cruise_wind": 280.6,
+   "legs": [
+    {
+     "hdg": 354.1,
+     "amps": 22.43,
+     "va": 4.41
+    },
+    {
+     "hdg": 174.1,
+     "amps": 19.23,
+     "va": 8.25
+    }
+   ]
+  },
+  {
+   "file": "FC로그_00000020.BIN",
+   "alt": 15.0,
+   "speed": 7.0,
+   "wind": [
+    3.04,
+    3.34
+   ],
+   "actual": 488.3,
+   "base": 475.2,
+   "wind_pred": 457.4,
+   "err_base": -2.69,
+   "err_wind": -6.34,
+   "cruise_actual": 236.3,
+   "cruise_base": 240.6,
+   "cruise_wind": 222.7,
+   "legs": [
+    {
+     "hdg": 354.9,
+     "amps": 23.03,
+     "va": 5.14
+    },
+    {
+     "hdg": 174.1,
+     "amps": 20.26,
+     "va": 9.69
+    }
+   ]
+  },
+  {
+   "file": "FC로그_00000022.BIN",
+   "alt": 15.0,
+   "speed": 7.0,
+   "wind": [
+    2.9,
+    3.69
+   ],
+   "actual": 410.1,
+   "base": 416.6,
+   "wind_pred": 416.2,
+   "err_base": 1.6,
+   "err_wind": 1.49,
+   "cruise_actual": 169.7,
+   "cruise_base": 181.8,
+   "cruise_wind": 181.4,
+   "legs": [
+    {
+     "hdg": 5.7,
+     "amps": 22.0,
+     "va": 3.39
+    },
+    {
+     "hdg": 351.9,
+     "amps": 21.84,
+     "va": 4.08
+    },
+    {
+     "hdg": 308.5,
+     "amps": 22.07,
+     "va": 5.62
+    },
+    {
+     "hdg": 128.5,
+     "amps": 21.96,
+     "va": 4.66
+    },
+    {
+     "hdg": 171.9,
+     "amps": 20.38,
+     "va": 6.41
+    },
+    {
+     "hdg": 185.7,
+     "amps": 19.8,
+     "va": 7.43
+    }
+   ]
+  },
+  {
+   "file": "FC로그_00000026.BIN",
+   "alt": 7.0,
+   "speed": 3.0,
+   "wind": [
+    2.38,
+    3.05
+   ],
+   "actual": 352.5,
+   "base": 363.1,
+   "wind_pred": 367.3,
+   "err_base": 3.01,
+   "err_wind": 4.2,
+   "cruise_actual": 194.0,
+   "cruise_base": 195.0,
+   "cruise_wind": 199.2,
+   "legs": [
+    {
+     "hdg": 6.2,
+     "amps": 21.42,
+     "va": 2.78
+    },
+    {
+     "hdg": 351.9,
+     "amps": 20.19,
+     "va": 3.43
+    },
+    {
+     "hdg": 305.8,
+     "amps": 21.27,
+     "va": 4.8
+    },
+    {
+     "hdg": 125.8,
+     "amps": 22.47,
+     "va": 3.79
+    },
+    {
+     "hdg": 171.9,
+     "amps": 21.49,
+     "va": 5.59
+    },
+    {
+     "hdg": 186.2,
+     "amps": 21.09,
+     "va": 6.06
+    }
+   ]
+  },
+  {
+   "file": "FC로그_00000027.BIN",
+   "alt": 3.0,
+   "speed": 3.0,
+   "wind": [
+    1.94,
+    2.49
+   ],
+   "actual": 292.2,
+   "base": 314.4,
+   "wind_pred": 321.8,
+   "err_base": 7.56,
+   "err_wind": 10.1,
+   "cruise_actual": 196.2,
+   "cruise_base": 195.2,
+   "cruise_wind": 202.7,
+   "legs": [
+    {
+     "hdg": 6.4,
+     "amps": 22.01,
+     "va": 2.29
+    },
+    {
+     "hdg": 351.9,
+     "amps": 21.96,
+     "va": 2.94
+    },
+    {
+     "hdg": 305.8,
+     "amps": 22.17,
+     "va": 4.15
+    },
+    {
+     "hdg": 125.8,
+     "amps": 22.56,
+     "va": 3.18
+    },
+    {
+     "hdg": 171.9,
+     "amps": 21.15,
+     "va": 4.96
+    },
+    {
+     "hdg": 186.4,
+     "amps": 21.3,
+     "va": 5.41
+    }
+   ]
+  },
+  {
+   "file": "FC로그_00000028.BIN",
+   "alt": 3.0,
+   "speed": 3.0,
+   "wind": [
+    1.93,
+    2.45
+   ],
+   "actual": 297.6,
+   "base": 311.3,
+   "wind_pred": 318.9,
+   "err_base": 4.62,
+   "err_wind": 7.14,
+   "cruise_actual": 195.9,
+   "cruise_base": 194.7,
+   "cruise_wind": 202.3,
+   "legs": [
+    {
+     "hdg": 6.2,
+     "amps": 22.05,
+     "va": 2.26
+    },
+    {
+     "hdg": 351.9,
+     "amps": 22.53,
+     "va": 2.9
+    },
+    {
+     "hdg": 305.8,
+     "amps": 22.64,
+     "va": 4.11
+    },
+    {
+     "hdg": 125.8,
+     "amps": 22.49,
+     "va": 3.13
+    },
+    {
+     "hdg": 171.9,
+     "amps": 21.18,
+     "va": 4.89
+    },
+    {
+     "hdg": 186.2,
+     "amps": 20.2,
+     "va": 5.37
+    }
+   ]
+  },
+  {
+   "file": "FC로그_00000029.BIN",
+   "alt": 10.0,
+   "speed": 3.0,
+   "wind": [
+    2.5,
+    3.13
+   ],
+   "actual": 396.6,
+   "base": 370.5,
+   "wind_pred": 372.3,
+   "err_base": -6.6,
+   "err_wind": -6.14,
+   "cruise_actual": 181.3,
+   "cruise_base": 165.4,
+   "cruise_wind": 167.3,
+   "legs": [
+    {
+     "hdg": 352.4,
+     "amps": 22.99,
+     "va": 3.54
+    },
+    {
+     "hdg": 172.4,
+     "amps": 20.81,
+     "va": 6.04
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "n": 9,
+  "base": {
+   "mape": 3.6155555555555554,
+   "max_abs": 7.56,
+   "worst_under": -6.6
+  },
+  "wind": {
+   "mape": 4.602222222222222,
+   "max_abs": 10.1,
+   "worst_under": -6.34
+  },
+  "cruise": {
+   "base_mape": 2.7783064626155722,
+   "wind_mape": 3.9887341398057785
+  },
+  "legs": {
+   "n": 16,
+   "base_mape": 4.907916930766648,
+   "wind_mape": 4.008831216828691,
+   "base_p90": 9.288529786339893,
+   "wind_p90": 7.702039881843255
+  },
+  "rate_all": {
+   "a": 6.630647323570609,
+   "b": -0.14741003191074126,
+   "note": "순항 mAh/s = a + b·va"
+  },
+  "straight_pairs": [
+   {
+    "file": "FC로그_00000017.BIN",
+    "d_amps": 2.76,
+    "d_va": -3.81
+   },
+   {
+    "file": "FC로그_00000018.BIN",
+    "d_amps": 1.92,
+    "d_va": -2.88
+   },
+   {
+    "file": "FC로그_00000019.BIN",
+    "d_amps": 3.2,
+    "d_va": -3.84
+   },
+   {
+    "file": "FC로그_00000020.BIN",
+    "d_amps": 2.77,
+    "d_va": -4.55
+   },
+   {
+    "file": "FC로그_00000029.BIN",
+    "d_amps": 2.18,
+    "d_va": -2.5
+   }
+  ]
+ }
+}

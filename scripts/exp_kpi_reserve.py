@@ -18,8 +18,14 @@
             rot30  풍향을 30° 돌림,  spd1.3  풍속 1.3 배          ← 오차 모형 밖 스트레스 (따로 보고)
   성공      임무 완료(정상 복귀·착륙) 이고 침범 0 이며 종료 SoC = s0 − 소모 ≥ 20 %.
 
+X650 (E17-X650, 2026-12-05): E17_DRONE=x650 으로 같은 시험을 Holybro X650 으로 한다.
+  전력 모델  11/27 고성 자동비행 9회 로그로 보정 (dpo-calibrate, results/x650_calibration_1127.json: η, P0, CdA)
+  자체 질량  실측 이륙 중량 3.8 kg (짐벌·RTK·수신기 포함). 탑재 0.2 kg 은 M4T 와 같게 둬서 기체만 바뀌게 한다.
+  최대 속도  대기·대지 10 m/s (ArduCopter WP_SPD 기본값). 로그의 정속 구간은 7 m/s 까지라 7–10 m/s 는 외삽.
+
 사용: PYTHONPATH=src python scripts/exp_kpi_reserve.py run pangyo
       PYTHONPATH=src python scripts/exp_kpi_reserve.py analyze
+      E17_DRONE=x650 PYTHONPATH=src python scripts/exp_kpi_reserve.py run pangyo   (analyze 도 같은 환경변수로)
 """
 from __future__ import annotations
 
@@ -37,7 +43,9 @@ from exp_live_closed_loop import crossing_obstacle  # noqa: E402
 from exp_reliability import days_available  # noqa: E402
 from exp_superiority import _load_day, od_pairs  # noqa: E402
 
-DKEY = "m4t"
+DKEY = os.environ.get("E17_DRONE", "m4t")
+X650_MASS = 3.8          # 11/27 실측 이륙 중량 [kg]
+X650_VMAX = 10.0         # ArduCopter WP_SPD 기본값 [m/s]
 PAYLOAD = 0.2
 HOUR = 15
 RESERVE = 20.0
@@ -47,6 +55,27 @@ N_PAIRS = int(os.environ.get("E17_PAIRS", 3))
 CASES = [("real", "06z"), ("obs", "06z"), ("rot30", dict(rot=30.0)), ("spd1.3", dict(scale=1.3))]
 KPI_CASES = ("real", "obs")
 KST = 9
+
+
+def x650_field(d):
+    """X650 을 11/27 로그 보정값·실측 중량·속도 상한으로 바꾼다."""
+    from dpo import config as C
+    c = json.loads((C.RES / "x650_calibration_1127.json").read_text(encoding="utf-8"))
+    for k in ("eta", "p0", "cda", "p_av"):
+        setattr(d, k, float(c["params"][k]))
+    d.m_empty = X650_MASS
+    d.va_max = d.vg_max = X650_VMAX
+    d.name = "Holybro X650 (11/27 로그 보정, 3.8 kg)"
+    return d
+
+
+def load(site_key, ymd):
+    fc, tr, d, P = _load_day(site_key, ymd, DKEY)
+    if DKEY == "x650":
+        from dpo.planner import Planner
+        d = x650_field(d)
+        P = Planner(fc, d)
+    return fc, tr, d, P
 
 
 def leg_plan(P, fc, d, a, b, t0, m):
@@ -79,7 +108,7 @@ def worker(args):
     site_key, ymd = args
     from dpo.live import LiveEngine
     from dpo.reliability import WindErrorModel, mission_confidence
-    fc, tr, d, P = _load_day(site_key, ymd, DKEY)
+    fc, tr, d, P = load(site_key, ymd)
     sigma = float(WindErrorModel.load().sigma(AGE_H, month=int(ymd[4:6])))
     pairs = od_pairs(fc, N_PAIRS)
     E = LiveEngine(fc, d, sync=True)
@@ -129,6 +158,7 @@ def worker(args):
         s_conf = min(100.0, math.ceil((RESERVE + ref["used"] + (q95 - nom)) * 10) / 10)
         s_nom = min(100.0, math.ceil((RESERVE + ref["used"]) * 10) / 10)
         row["s0"] = dict(conf=s_conf, nom=s_nom)
+        row["s0_need"] = RESERVE + ref["used"] + (q95 - nom)     # 100 을 넘으면 실제로는 출발 불가 (승인 거부)
         ob = crossing_obstacle(a, b, d.vg_max)
         for cname, wt in CASES:
             obs = [ob] if cname == "obs" else ()
@@ -144,7 +174,7 @@ def run(site_key):
     with cf.ProcessPoolExecutor(4) as ex:
         res = list(ex.map(worker, [(site_key, d_) for d_ in days]))
     rows = [r for day in res for r in day]
-    (C.RES / f"E17_{site_key}_{DKEY}.json").write_text(json.dumps(rows, ensure_ascii=False))
+    (C.RES / f"E17_{site_key}_{DKEY}.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
     print("저장", len(rows))
 
 
@@ -160,7 +190,7 @@ def wilson(k, n, z=1.96):
 
 def analyze():
     from dpo import config as C
-    rows = [r for f in sorted(C.RES.glob(f"E17_*_{DKEY}.json")) for r in json.loads(f.read_text(encoding="utf-8"))]
+    rows = [r for f in sorted(C.RES.glob(f"E17_*_{DKEY}.json")) if not f.name.startswith("E17_stats") for r in json.loads(f.read_text(encoding="utf-8"))]
     ok_rows = [r for r in rows if r.get("s0")]
     out = dict(n_missions=len(rows), n_planned=len(ok_rows), reserve=RESERVE, level=LEVEL, age_h=AGE_H, cases={},
                plan=dict(nominal=float(np.mean([r["engine_nominal"] for r in ok_rows])),
@@ -175,6 +205,10 @@ def analyze():
         e = {}
         for pol in ("conf", "nom"):
             fl = [r[cname][pol] for r in ok_rows]
+            # 출발에 필요한 SoC 가 100 % 를 넘는 임무는 플랫폼이 승인하지 않는다 (배터리 부족으로 거부)
+            need = [r.get("s0_need", 0.0) if pol == "conf" else RESERVE + r["engine_nominal"] for r in ok_rows]
+            for x, nd in zip(fl, need):
+                x["denied"] = bool(x["denied"] or nd > 100.0)
             appr = [x for x in fl if not x["denied"]]
             k = sum(x["ok"] for x in appr)
             fails = [x for x in appr if not x["ok"]]
@@ -192,7 +226,7 @@ def analyze():
             k = sum(out["cases"][c][pol]["success"] for c in names)
             n = sum(out["cases"][c][pol]["approved"] for c in names)
             out.setdefault(key, {})[pol] = dict(success=k, approved=n, rate=k / n if n else None, ci=wilson(k, n))
-    (C.RES / "E17_stats.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    (C.RES / ("E17_stats.json" if DKEY == "m4t" else f"E17_stats_{DKEY}.json")).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"임무 {out['n_planned']}/{out['n_missions']}  명목 소모 평균 {out['plan']['nominal']:.1f}%p  95 % 여유 평균 {out['plan']['margin']:.2f}%p "
           f"({out['plan']['margin_rng'][0]:.2f}–{out['plan']['margin_rng'][1]:.2f})  승인 경계 s0 {out['plan']['s0_conf']}")
     for c, e in out["cases"].items():
@@ -212,7 +246,7 @@ def fig(S):
     for f in ("/root/.fonts/NanumGothic-Regular.ttf", "/root/.fonts/NanumGothic-Bold.ttf"):
         if os.path.exists(f):
             fm.fontManager.addfont(f)
-    plt.rcParams.update({"font.family": ["NanumGothic", "DejaVu Sans"], "axes.unicode_minus": False,
+    plt.rcParams.update({"font.family": ["NanumGothic", "Malgun Gothic", "DejaVu Sans"], "axes.unicode_minus": False,
                          "axes.spines.top": False, "axes.spines.right": False})
     names = [c for c, _ in CASES]
     lab = {"none": "예보대로\n(점검)", "real": "실제 예보\n오차", "rot30": "풍향\n30° 회전", "rot60": "풍향\n60° 회전",
@@ -235,10 +269,10 @@ def fig(S):
     ax.axvspan(1.5, len(names) - 0.5, color="#F2F2F2", zorder=-1)
     ax.text(0.5, 108, "평가항목 산정 (실제 예보 오차)", ha="center", fontsize=8, color="#333")
     ax.text((1.5 + len(names) - 0.5) / 2, 108, "오차 모형 밖 스트레스 (참고)", ha="center", fontsize=8, color="#666")
-    ax.set_title(f"M4T 왕복 {S['n_planned']}개 임무 × 외란 4종 · 승인이 겨우 나는 출발 SoC 에서 비행 (막대: 성공률, 선: 95 % 신뢰구간)", fontsize=9)
+    ax.set_title(f"{'M4T' if DKEY == 'm4t' else DKEY.upper()} 왕복 {S['n_planned']}개 임무 × 외란 4종 · 승인이 겨우 나는 출발 SoC 에서 비행 (막대: 성공률, 선: 95 % 신뢰구간)", fontsize=9)
     fig_.tight_layout()
     from dpo import config as C
-    p = C.RES / "figures" / "F39_kpi_reserve.png"
+    p = C.RES / "figures" / ("F39_kpi_reserve.png" if DKEY == "m4t" else f"F41_kpi_reserve_{DKEY}.png")
     fig_.savefig(p)
     print("그림", p)
 

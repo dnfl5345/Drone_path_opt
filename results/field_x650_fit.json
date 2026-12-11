@@ -1,0 +1,641 @@
+{
+ "flights": [
+  {
+   "file": "FC로그_00000017.BIN",
+   "alt": 15.0,
+   "speed": 5.0,
+   "takeoff": {
+    "t": 7.19,
+    "mah": 43.2,
+    "amps": 21.68
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 90.25,
+     "t": 21.41,
+     "mah": 127.3,
+     "amps": 21.37,
+     "hdg": 354.6
+    },
+    {
+     "n": 4,
+     "L": 91.32,
+     "t": 21.47,
+     "mah": 110.9,
+     "amps": 18.61,
+     "hdg": 174.3
+    }
+   ],
+   "rtl": {
+    "t": 36.74,
+    "mah": 179.6,
+    "amps": 17.61,
+    "dist_home": 1.15
+   },
+   "air": {
+    "t": 86.8,
+    "mah": 460.9
+   },
+   "total_mah": 517.7,
+   "ground_mah": 56.7,
+   "volt0": 25.0,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  },
+  {
+   "file": "FC로그_00000018.BIN",
+   "alt": 15.0,
+   "speed": 3.0,
+   "takeoff": {
+    "t": 7.33,
+    "mah": 44.4,
+    "amps": 21.84
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 108.18,
+     "t": 38.37,
+     "mah": 231.8,
+     "amps": 21.74,
+     "hdg": 354.1
+    },
+    {
+     "n": 4,
+     "L": 108.18,
+     "t": 38.66,
+     "mah": 212.8,
+     "amps": 19.82,
+     "hdg": 174.1
+    }
+   ],
+   "rtl": {
+    "t": 35.74,
+    "mah": 190.3,
+    "amps": 19.17,
+    "dist_home": 0.0
+   },
+   "air": {
+    "t": 120.1,
+    "mah": 679.3
+   },
+   "total_mah": 688.3,
+   "ground_mah": 9.0,
+   "volt0": 24.67,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  },
+  {
+   "file": "FC로그_00000019.BIN",
+   "alt": 15.0,
+   "speed": 5.0,
+   "takeoff": {
+    "t": 7.21,
+    "mah": 45.3,
+    "amps": 22.59
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 108.18,
+     "t": 24.89,
+     "mah": 155.1,
+     "amps": 22.43,
+     "hdg": 354.1
+    },
+    {
+     "n": 4,
+     "L": 108.18,
+     "t": 25.1,
+     "mah": 134.1,
+     "amps": 19.23,
+     "hdg": 174.1
+    }
+   ],
+   "rtl": {
+    "t": 36.1,
+    "mah": 187.6,
+    "amps": 18.7,
+    "dist_home": 0.01
+   },
+   "air": {
+    "t": 93.3,
+    "mah": 522.0
+   },
+   "total_mah": 532.5,
+   "ground_mah": 10.5,
+   "volt0": 24.37,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  },
+  {
+   "file": "FC로그_00000020.BIN",
+   "alt": 15.0,
+   "speed": 7.0,
+   "takeoff": {
+    "t": 6.31,
+    "mah": 40.5,
+    "amps": 23.13
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 108.91,
+     "t": 19.56,
+     "mah": 125.1,
+     "amps": 23.03,
+     "hdg": 354.9
+    },
+    {
+     "n": 4,
+     "L": 108.27,
+     "t": 19.78,
+     "mah": 111.2,
+     "amps": 20.26,
+     "hdg": 174.1
+    }
+   ],
+   "rtl": {
+    "t": 39.36,
+    "mah": 201.3,
+    "amps": 18.42,
+    "dist_home": 1.68
+   },
+   "air": {
+    "t": 85.0,
+    "mah": 478.2
+   },
+   "total_mah": 487.8,
+   "ground_mah": 9.6,
+   "volt0": 23.88,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  },
+  {
+   "file": "FC로그_00000022.BIN",
+   "alt": 15.0,
+   "speed": 7.0,
+   "takeoff": {
+    "t": 6.6,
+    "mah": 40.3,
+    "amps": 21.99
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 22.15,
+     "t": 7.66,
+     "mah": 46.8,
+     "amps": 22.0,
+     "hdg": 5.7
+    },
+    {
+     "n": 4,
+     "L": 8.35,
+     "t": 3.56,
+     "mah": 21.6,
+     "amps": 21.84,
+     "hdg": 351.9
+    },
+    {
+     "n": 5,
+     "L": 5.77,
+     "t": 3.02,
+     "mah": 18.5,
+     "amps": 22.07,
+     "hdg": 308.5
+    },
+    {
+     "n": 6,
+     "L": 5.77,
+     "t": 3.33,
+     "mah": 20.3,
+     "amps": 21.96,
+     "hdg": 128.5
+    },
+    {
+     "n": 7,
+     "L": 8.35,
+     "t": 3.68,
+     "mah": 20.8,
+     "amps": 20.38,
+     "hdg": 171.9
+    },
+    {
+     "n": 8,
+     "L": 22.15,
+     "t": 7.58,
+     "mah": 41.7,
+     "amps": 19.8,
+     "hdg": 185.7
+    }
+   ],
+   "rtl": {
+    "t": 32.36,
+    "mah": 190.2,
+    "amps": 21.16,
+    "dist_home": 0.0
+   },
+   "air": {
+    "t": 67.8,
+    "mah": 400.4
+   },
+   "total_mah": 411.0,
+   "ground_mah": 10.6,
+   "volt0": 24.87,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  },
+  {
+   "file": "FC로그_00000026.BIN",
+   "alt": 7.0,
+   "speed": 3.0,
+   "takeoff": {
+    "t": 4.3,
+    "mah": 25.6,
+    "amps": 21.38
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 22.2,
+     "t": 10.0,
+     "mah": 59.5,
+     "amps": 21.42,
+     "hdg": 6.2
+    },
+    {
+     "n": 4,
+     "L": 8.35,
+     "t": 3.66,
+     "mah": 20.5,
+     "amps": 20.19,
+     "hdg": 351.9
+    },
+    {
+     "n": 5,
+     "L": 4.8,
+     "t": 2.83,
+     "mah": 16.8,
+     "amps": 21.27,
+     "hdg": 305.8
+    },
+    {
+     "n": 6,
+     "L": 4.8,
+     "t": 3.02,
+     "mah": 18.8,
+     "amps": 22.47,
+     "hdg": 125.8
+    },
+    {
+     "n": 7,
+     "L": 8.35,
+     "t": 3.79,
+     "mah": 22.6,
+     "amps": 21.49,
+     "hdg": 171.9
+    },
+    {
+     "n": 8,
+     "L": 22.2,
+     "t": 9.51,
+     "mah": 55.8,
+     "amps": 21.09,
+     "hdg": 186.2
+    }
+   ],
+   "rtl": {
+    "t": 24.09,
+    "mah": 123.0,
+    "amps": 18.37,
+    "dist_home": 0.0
+   },
+   "air": {
+    "t": 61.2,
+    "mah": 342.4
+   },
+   "total_mah": 351.8,
+   "ground_mah": 9.4,
+   "volt0": 24.57,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  },
+  {
+   "file": "FC로그_00000027.BIN",
+   "alt": 3.0,
+   "speed": 3.0,
+   "takeoff": {
+    "t": 1.61,
+    "mah": 9.1,
+    "amps": 20.43
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 22.21,
+     "t": 9.79,
+     "mah": 59.9,
+     "amps": 22.01,
+     "hdg": 6.4
+    },
+    {
+     "n": 4,
+     "L": 8.35,
+     "t": 3.64,
+     "mah": 22.2,
+     "amps": 21.96,
+     "hdg": 351.9
+    },
+    {
+     "n": 5,
+     "L": 4.8,
+     "t": 2.82,
+     "mah": 17.4,
+     "amps": 22.17,
+     "hdg": 305.8
+    },
+    {
+     "n": 6,
+     "L": 4.8,
+     "t": 3.01,
+     "mah": 18.8,
+     "amps": 22.56,
+     "hdg": 125.8
+    },
+    {
+     "n": 7,
+     "L": 8.35,
+     "t": 3.75,
+     "mah": 22.1,
+     "amps": 21.15,
+     "hdg": 171.9
+    },
+    {
+     "n": 8,
+     "L": 22.21,
+     "t": 9.43,
+     "mah": 55.8,
+     "amps": 21.3,
+     "hdg": 186.4
+    }
+   ],
+   "rtl": {
+    "t": 16.74,
+    "mah": 76.9,
+    "amps": 16.56,
+    "dist_home": 0.0
+   },
+   "air": {
+    "t": 50.8,
+    "mah": 282.2
+   },
+   "total_mah": 292.0,
+   "ground_mah": 9.8,
+   "volt0": 24.44,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  },
+  {
+   "file": "FC로그_00000028.BIN",
+   "alt": 3.0,
+   "speed": 3.0,
+   "takeoff": {
+    "t": 2.17,
+    "mah": 12.7,
+    "amps": 21.25
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 22.17,
+     "t": 9.84,
+     "mah": 60.4,
+     "amps": 22.05,
+     "hdg": 6.2
+    },
+    {
+     "n": 4,
+     "L": 8.35,
+     "t": 3.64,
+     "mah": 22.8,
+     "amps": 22.53,
+     "hdg": 351.9
+    },
+    {
+     "n": 5,
+     "L": 4.8,
+     "t": 2.82,
+     "mah": 17.7,
+     "amps": 22.64,
+     "hdg": 305.8
+    },
+    {
+     "n": 6,
+     "L": 4.8,
+     "t": 3.15,
+     "mah": 19.6,
+     "amps": 22.49,
+     "hdg": 125.8
+    },
+    {
+     "n": 7,
+     "L": 8.35,
+     "t": 3.82,
+     "mah": 22.4,
+     "amps": 21.18,
+     "hdg": 171.9
+    },
+    {
+     "n": 8,
+     "L": 22.17,
+     "t": 9.43,
+     "mah": 53.0,
+     "amps": 20.2,
+     "hdg": 186.2
+    }
+   ],
+   "rtl": {
+    "t": 16.03,
+    "mah": 79.2,
+    "amps": 17.81,
+    "dist_home": 0.0
+   },
+   "air": {
+    "t": 50.9,
+    "mah": 287.9
+   },
+   "total_mah": 298.7,
+   "ground_mah": 10.8,
+   "volt0": 24.19,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  },
+  {
+   "file": "FC로그_00000029.BIN",
+   "alt": 10.0,
+   "speed": 3.0,
+   "takeoff": {
+    "t": 5.42,
+    "mah": 34.0,
+    "amps": 22.59
+   },
+   "legs": [
+    {
+     "n": 3,
+     "L": 37.78,
+     "t": 14.85,
+     "mah": 94.9,
+     "amps": 22.99,
+     "hdg": 352.4
+    },
+    {
+     "n": 4,
+     "L": 37.78,
+     "t": 14.95,
+     "mah": 86.4,
+     "amps": 20.81,
+     "hdg": 172.4
+    }
+   ],
+   "rtl": {
+    "t": 30.39,
+    "mah": 171.3,
+    "amps": 20.29,
+    "dist_home": 0.0
+   },
+   "air": {
+    "t": 65.6,
+    "mah": 386.5
+   },
+   "total_mah": 396.2,
+   "ground_mah": 9.6,
+   "volt0": 23.95,
+   "params": {
+    "WP_ACC": 2.5,
+    "WP_SPD_UP": 2.5,
+    "WP_SPD_DN": 1.5,
+    "LAND_SPD_MS": 0.5,
+    "LAND_SPD_HIGH_MS": 0.0,
+    "LAND_ALT_LOW_M": 10.0,
+    "RTL_ALT_M": 15.0,
+    "RTL_LOIT_TIME": 5000.0,
+    "WP_RADIUS_M": 2.0,
+    "WP_JERK": 1.0,
+    "TKOFF_SLEW_TIME": 2.0
+   }
+  }
+ ],
+ "fit": {
+  "accel": 1.3722588731121033,
+  "leg_extra_s": -0.574216475788884,
+  "leg_rmse_s": 0.5576879867194015,
+  "leg_n": 34,
+  "takeoff_s": {
+   "c0": 0.9403952569169952,
+   "per_m": 0.4048616600790513,
+   "rmse": 0.42096246665366444
+  },
+  "rtl_s": {
+   "c0": 12.199249011857692,
+   "per_m": 1.6097628458498026,
+   "rmse": 1.8679575105737116
+  },
+  "mah_per_s": {
+   "takeoff": 6.130037390943083,
+   "cruise": 5.864632879558253,
+   "rtl": 5.230424219772005,
+   "air": 5.634336023477623
+  },
+  "ground_mah_mean": 15.11111111111111
+ }
+}

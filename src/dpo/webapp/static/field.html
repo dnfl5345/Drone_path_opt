@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>현장 경로 계획 – X650</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/vendor/leaflet.css">
+<style>
+  :root { --teal:#1B6E8C; --navy:#004E8F; --title:#376092; --ink:#16202A; --gray:#4C5A66; --light:#E3EEF3;
+          --orange:#E46C0A; --red:#D7263D; --green:#2CA58D; --line:#D5DEE5; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font-family:"Malgun Gothic","맑은 고딕","NanumGothic",Arial,sans-serif; color:var(--ink); background:#F6F8FA;
+         display:flex; flex-direction:column; }
+  header { background:#fff; padding:8px 14px; border-left:6px solid var(--navy); display:flex; align-items:center; gap:10px;
+           border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; color:var(--title); white-space:nowrap; }
+  header .sub { color:var(--gray); font-size:12px; }
+  .vchip { font-size:12px; padding:3px 9px; border-radius:12px; background:#EEF1F4; color:#5A6772; white-space:nowrap; cursor:pointer; }
+  .vchip.on { background:#E3F4EA; color:#1E7B45; } .vchip.warn { background:#FFF1DE; color:#A35A00; } .vchip.bad { background:#FDE3E6; color:#B3182B; }
+  .vgrid { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; margin:6px 0; }
+  .vgrid div { background:#F4F6F8; border-radius:5px; padding:4px 6px; font-size:11px; color:#5A6772; }
+  .vgrid b { display:block; font-size:14px; color:#1F2D3A; } .vgrid .bad b { color:#D7263D; } .vgrid .mid b { color:#C46A00; }
+  .vmsg { font-size:11px; color:#5A6772; max-height:72px; overflow:auto; background:#F9FAFB; border-radius:4px; padding:3px 6px; }
+  .veh.arrow { border-radius:0; background:none; border:none; width:0; height:0; }
+  header .tools { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  main { flex:1; display:grid; grid-template-columns:1fr 430px; min-height:0; }
+  #mapcol { position:relative; min-height:420px; }
+  #map { position:absolute; inset:0; }
+  #view3d { position:absolute; inset:0; z-index:1100; background:#DDE5EA; }
+  #view3d canvas { display:block; width:100%; height:100%; }
+  #v3legend { position:absolute; left:10px; bottom:10px; background:rgba(255,255,255,.92); border-radius:6px; padding:6px 9px; font-size:11.5px; line-height:1.7; max-width:520px; }
+  #v3legend i { display:inline-block; width:12px; height:10px; margin:0 3px 0 8px; vertical-align:-1px; border-radius:2px; }
+  #v3info { color:#33414D; }
+  #mapbar { position:absolute; left:54px; top:10px; z-index:1200; display:flex; gap:6px; align-items:center; }
+  #mapbar select, #mapbar .pill { font-size:12px; background:#fff; border:1px solid #9AA9B5; border-radius:5px; padding:4px 7px; }
+  #coord { position:absolute; left:10px; bottom:22px; z-index:500; font-size:12px; background:rgba(255,255,255,.88);
+           padding:3px 7px; border-radius:4px; font-family:Consolas,monospace; }
+  #modebar { position:absolute; left:50%; transform:translateX(-50%); top:48px; z-index:600; background:var(--orange); color:#fff;
+             padding:7px 12px; border-radius:6px; font-size:13px; display:none; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  #modebar button { margin-left:8px; background:#fff; color:var(--orange); border-color:#fff; }
+  aside { background:#fff; border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  nav.tabs { display:grid; grid-template-columns:repeat(4,1fr) 0.8fr; border-bottom:1px solid var(--line); }
+  nav.tabs button { border:0; border-radius:0; background:#F2F5F7; color:var(--gray); padding:9px 2px; font-size:13px;
+                    border-bottom:3px solid transparent; }
+  nav.tabs button.on { background:#fff; color:var(--teal); font-weight:bold; border-bottom-color:var(--teal); }
+  nav.tabs button .n { display:inline-block; width:18px; height:18px; line-height:18px; border-radius:9px; background:#B8C4CE;
+                       color:#fff; font-size:11px; margin-right:4px; }
+  nav.tabs button.on .n { background:var(--teal); }
+  nav.tabs button.done .n { background:var(--green); }
+  .pane { display:none; padding:12px 14px; overflow:auto; flex:1; }
+  .pane.on { display:block; }
+  h2 { font-size:14px; color:var(--teal); margin:14px 0 6px; }
+  h2:first-child { margin-top:0; }
+  p.hint, .hint { font-size:12px; color:var(--gray); margin:4px 0 8px; line-height:1.5; }
+  button { font-family:inherit; font-size:12px; padding:5px 10px; border:1px solid var(--teal); background:#fff; color:var(--teal);
+           border-radius:5px; cursor:pointer; }
+  button:hover { background:var(--light); }
+  button.primary { background:var(--teal); color:#fff; }
+  button.primary:hover { background:#155A73; }
+  button.go { background:var(--orange); border-color:var(--orange); color:#fff; font-weight:bold; padding:6px 14px; font-size:13px; }
+  button.warn { border-color:var(--red); color:var(--red); }
+  button.on { background:var(--orange); border-color:var(--orange); color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:8px; align-items:center; margin:6px 0; flex-wrap:wrap; }
+  .row > label { font-size:12px; color:var(--gray); min-width:110px; }
+  .row .u { font-size:12px; color:var(--gray); }
+  input[type=number], input[type=text], select, textarea { font-family:inherit; font-size:12px; padding:4px 6px;
+           border:1px solid #C9D3DB; border-radius:4px; }
+  input[type=number] { width:80px; }
+  textarea { width:100%; height:92px; font-family:Consolas,monospace; }
+  table.list { width:100%; border-collapse:collapse; font-size:12px; }
+  table.list th { background:var(--light); color:var(--ink); font-weight:normal; padding:4px; text-align:left; }
+  table.list td { border-bottom:1px solid #EEF1F4; padding:3px 4px; }
+  table.list tr.sel td { background:#FFF3E6; }
+  table.list input[type=text] { width:70px; } table.list input[type=number] { width:56px; }
+  .box { border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin:6px 0; }
+  #verdict { border-radius:8px; padding:12px; text-align:center; color:#fff; font-size:22px; font-weight:bold; margin-bottom:8px; }
+  #verdict small { display:block; font-size:12px; font-weight:normal; margin-top:4px; }
+  #verdict.go { background:var(--green); } #verdict.nogo { background:var(--red); } #verdict.stale { background:#8A97A3; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .stat { background:#F4F7F9; border-radius:6px; padding:7px 6px; text-align:center; }
+  .stat b { display:block; font-size:17px; color:var(--navy); }
+  .stat span { font-size:11px; color:var(--gray); }
+  ul.warn { margin:4px 0; padding-left:18px; font-size:12px; color:#9A4A00; }
+  .err { background:#FDECEE; border:1px solid #F3B6BE; color:#8E1426; border-radius:6px; padding:8px 10px; font-size:12px; line-height:1.5; }
+  .dl { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .dl button { text-align:left; padding:7px 9px; }
+  .dl button small { display:block; color:var(--gray); font-size:11px; }
+  .dl button.primary small { color:#DCEBF1; }
+  footer { font-size:11px; color:var(--gray); padding:6px 14px; border-top:1px solid var(--line); background:#fff; }
+  #srv.ok { color:var(--green); } #srv.bad { color:var(--red); }
+  .wpnum { background:var(--navy); color:#fff; border-radius:9px; font-size:11px; font-weight:bold; text-align:center;
+           line-height:18px; width:18px; height:18px; border:1.5px solid #fff; }
+  .vtx { background:#fff; border:2px solid var(--orange); border-radius:6px; width:12px; height:12px; }
+  .lbl { background:rgba(255,255,255,.85); border:0; box-shadow:none; font-weight:bold; font-size:12px; padding:0 4px; }
+  .pin { color:#fff; font-weight:bold; font-size:12px; text-align:center; line-height:24px; width:24px; height:24px; border-radius:12px;
+         border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); }
+  .pin.s { background:#1B6CA8; } .pin.g { background:#D7263D; }
+  .legend { position:absolute; right:10px; bottom:48px; z-index:500; background:rgba(255,255,255,.92); border-radius:6px;
+            padding:6px 9px; font-size:11px; line-height:1.7; }
+  /* ⑤ 비행 */
+  .ck { display:grid; grid-template-columns:44px 1fr; gap:2px 6px; font-size:12px; margin:4px 0; }
+  .ck .lv { border-radius:4px; color:#fff; text-align:center; font-size:11px; padding:1px 0; height:18px; }
+  .lv.ok { background:var(--green); } .lv.warn { background:var(--orange); } .lv.fail, .lv.alarm { background:var(--red); } .lv.info { background:#8A97A3; }
+  #opBanner { border-radius:8px; padding:9px 10px; color:#fff; font-size:15px; font-weight:bold; background:#8A97A3; margin:6px 0; }
+  #opBanner small { display:block; font-weight:normal; font-size:12px; }
+  #opBanner.fly { background:var(--teal); } #opBanner.alarm { background:var(--red); animation:blink 1s steps(2) infinite; }
+  #opBanner.warn { background:var(--orange); } #opBanner.done { background:var(--navy); }
+  @keyframes blink { 50% { background:#8E1426; } }
+  .stat.bad b { color:var(--red); } .stat.mid b { color:var(--orange); }
+  #opAlerts div { font-size:12px; padding:3px 6px; border-radius:4px; margin:2px 0; color:#fff; }
+  #opAlerts .alarm { background:var(--red); } #opAlerts .warn { background:var(--orange); }
+  #opLog { font-size:11px; font-family:Consolas,"Malgun Gothic",monospace; max-height:130px; overflow:auto; background:#F4F7F9; border-radius:5px; padding:4px 6px; }
+  #opLog .alarm { color:var(--red); font-weight:bold; } #opLog .warn { color:#9A4A00; }
+  #oRepTable td:nth-child(4), #oRepTable td:nth-child(2) { white-space:nowrap; }
+  canvas.chart { width:100%; height:130px; border:1px solid var(--line); border-radius:5px; background:#fff; }
+  .step { display:inline-block; background:var(--teal); color:#fff; border-radius:9px; width:18px; height:18px; text-align:center;
+          line-height:18px; font-size:11px; margin-right:4px; }
+  .safety { font-size:11px; color:#5B3A00; background:#FFF6E5; border:1px solid #F3D9A6; border-radius:5px; padding:5px 8px; margin:6px 0; line-height:1.5; }
+  .veh { width:18px; height:18px; border-radius:9px; background:#E46C0A; border:3px solid #fff; box-shadow:0 0 0 2px #E46C0A, 0 1px 6px rgba(0,0,0,.5); }
+  .legend i { display:inline-block; width:16px; height:0; vertical-align:middle; margin-right:5px; border-top:3px solid; }
+</style>
+</head>
+<body>
+<header>
+  <h1>현장 경로 계획</h1>
+  <span class="sub">Holybro X650 · 금지구역 회피 경로 + 배터리 예측</span>
+  <span id="vChip" class="vchip" title="⑤ 비행 탭에서 기체에 연결합니다">기체 연결 안 됨</span>
+  <div class="tools">
+    <button id="bExample" title="2026-11-27 고성 F07–F09 배치와 추정 활주로를 불러옵니다">예시 불러오기</button>
+    <button id="bOpen">요청 열기</button>
+    <button id="bSave">요청 저장</button>
+    <button id="bReset" class="warn">새로 시작</button>
+    <button id="bPlan" class="go">▶ 경로 계획</button>
+    <input type="file" id="fOpen" accept=".json,application/json" hidden>
+  </div>
+</header>
+<main>
+  <section id="mapcol">
+    <div id="map"></div>
+    <div id="mapbar">
+      <select id="base" title="배경 지도">
+        <option value="esri">위성 사진</option>
+        <option value="osm">일반 지도</option>
+        <option value="none">배경 없음 (인터넷 없을 때)</option>
+      </select>
+      <button class="pill" id="bFit" title="입력한 구역이 모두 보이게">전체 보기</button>
+      <button class="pill" id="b3d" title="장애물 높이와 비행 고도를 3차원으로 봅니다">3D 보기</button>
+    </div>
+    <div id="view3d" style="display:none">
+      <div id="v3legend">
+        <b>3차원 보기</b> <span class="hint">끌기: 회전 · 오른쪽 끌기: 이동 · 휠: 확대</span><br>
+        <i style="background:#D7263D"></i>금지구역 (높이 무관) <i style="background:#B23A48"></i>장애물 (돌아감)
+        <i style="background:#E8A33D"></i>장애물 (위로 넘음) <i style="background:#1B6CA8"></i>계획 경로 <i style="background:#2CA58D"></i>비행 가능 구역
+        <i style="background:#E46C0A"></i>기체
+        <div id="v3info"></div>
+        <button class="pill" id="b3dTop">위에서</button><button class="pill" id="b3dSide">비스듬히</button>
+      </div>
+    </div>
+    <div id="modebar"><span id="modetext"></span><button id="bModeDone">완료</button><button id="bModeCancel">취소</button></div>
+    <div id="coord">위도, 경도</div>
+    <div class="legend">
+      <div><i style="border-color:#2CA58D"></i>비행 가능 구역</div>
+      <div><i style="border-color:#D7263D"></i>금지구역</div>
+      <div><i style="border-color:#D7263D;border-top-style:dashed"></i>금지구역 + 여유거리</div>
+      <div><i style="border-color:#1B6CA8"></i>계획 경로</div>
+      <div id="lgTrack" style="display:none"><i style="border-color:#E46C0A"></i>실제 비행 궤적</div>
+    </div>
+  </section>
+  <aside>
+    <nav class="tabs">
+      <button data-tab="t1" class="on"><span class="n">1</span>구역</button>
+      <button data-tab="t2"><span class="n">2</span>출발·목적지</button>
+      <button data-tab="t3"><span class="n">3</span>비행 조건</button>
+      <button data-tab="t4"><span class="n">4</span>결과·저장</button>
+      <button data-tab="t5"><span class="n">5</span>비행</button>
+    </nav>
+
+    <div class="pane on" id="t1">
+      <h2>비행 가능 구역</h2>
+      <p class="hint">기체가 벗어나면 안 되는 바깥 경계입니다(예: 활주로). 없으면 비워 두세요.</p>
+      <div class="row">
+        <button id="bDrawFly">지도에 그리기</button>
+        <button id="bDelFly" class="warn">지우기</button>
+        <span id="flyInfo" class="hint">없음</span>
+      </div>
+      <h2>금지구역</h2>
+      <p class="hint">지도에서 꼭짓점을 차례로 누르고 <b>완료</b>(또는 마지막 점 더블클릭)를 누릅니다. 목록에서 구역을 고르면 꼭짓점을 끌어서 옮길 수 있습니다.</p>
+      <div class="row">
+        <button id="bDrawZone" class="primary">＋ 금지구역 그리기</button>
+        <label style="min-width:0">기본 여유거리</label><input type="number" id="dMargin" value="1.0" step="0.1" min="0"><span class="u">m</span>
+      </div>
+      <table class="list" id="zoneTable">
+        <thead><tr><th>이름</th><th>여유거리 (m)</th><th title="장애물 꼭대기 높이 (이륙 지점 지면 기준). 비우면 높이와 상관없이 피하는 금지구역">높이 (m)</th><th>꼭짓점</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint" id="zoneEmpty">금지구역이 없습니다.</p>
+      <h2>좌표로 입력 (RTK 측량값)</h2>
+      <p class="hint">한 줄에 한 꼭짓점씩 <code>위도, 경도</code>를 붙여 넣습니다. 엑셀에서 두 열을 복사해도 됩니다.</p>
+      <textarea id="txtPoly" placeholder="35.02061982, 128.38912008&#10;35.02061343, 128.38904752&#10;35.02066529, 128.38903704&#10;35.02067578, 128.38911036"></textarea>
+      <div class="row">
+        <button id="bPasteZone">금지구역으로 추가</button>
+        <button id="bPasteFly">비행 가능 구역으로 설정</button>
+      </div>
+    </div>
+
+    <div class="pane" id="t2">
+      <h2>출발점 (이륙·홈)</h2>
+      <div class="row"><button id="bPickStart" class="primary">지도에서 찍기</button><span class="hint">파란 S 표시. 끌어서 옮길 수 있습니다.</span></div>
+      <div class="row"><label>위도</label><input type="text" id="sLat" size="14"></div>
+      <div class="row"><label>경도</label><input type="text" id="sLon" size="14"></div>
+      <h2>목적지</h2>
+      <div class="row"><button id="bPickGoal" class="primary">지도에서 찍기</button><span class="hint">빨간 G 표시.</span></div>
+      <div class="row"><label>위도</label><input type="text" id="gLat" size="14"></div>
+      <div class="row"><label>경도</label><input type="text" id="gLon" size="14"></div>
+      <div class="box">
+        <label style="font-size:12px"><input type="checkbox" id="snap"> 목적지가 금지구역 여유 안이면 가장 가까운 가능 지점으로 옮겨서 계획</label>
+        <p class="hint" style="margin-bottom:0">끄면 계획하지 않고 오류와 함께 옮길 지점을 알려 줍니다.</p>
+      </div>
+      <p class="hint">좌표 칸에 RTK 측량값을 직접 넣어도 됩니다. 출발점에서 2 km 안만 계획할 수 있습니다.</p>
+    </div>
+
+    <div class="pane" id="t3">
+      <h2>비행</h2>
+      <div class="row"><label>최대 속도</label><input type="number" id="speed" value="5" step="0.5" min="1" max="10"><span class="u">m/s (1–10, 실측 3–7)</span></div>
+      <div class="row"><label>비행 고도</label><input type="number" id="alt" value="10" step="1" min="2" max="30"><span class="u">m, 이륙점 기준 (2–30, 실측 3–15)</span></div>
+      <div class="row"><label>비행 방식</label>
+        <select id="trip"><option value="1">왕복 (같은 길로 돌아와 RTL)</option><option value="0">편도 (목적지에 착륙)</option></select></div>
+      <h2>배터리</h2>
+      <div class="row"><label>현재 잔량</label><input type="number" id="batPct" value="100" step="1" min="0" max="100"><span class="u">%</span>
+        <span class="u">또는</span><input type="number" id="batMah" placeholder="mAh" step="10" min="0"><span class="u">mAh</span></div>
+      <p class="hint" id="batHint">기체에 연결하면 ⑤ 점검이 기체의 전압·잔량을 읽어 이 값과 대조하고, 다르면 기체 값으로 다시 계획하게 합니다.
+        (FC 의 잔량 % 는 전원을 켤 때 배터리가 가득 찼다고 보고 계산한 값이라 시동 전 전압으로 함께 확인합니다.)</p>
+      <div class="row"><label>배터리 용량</label><input type="number" id="cap" value="10000" step="100" min="100"><span class="u">mAh</span></div>
+      <div class="row"><label>착륙 시 예비</label><input type="number" id="reserve" value="20" step="1" min="0" max="90"><span class="u">% 이상 남아야 "가능"</span></div>
+      <h2>바람 (선택)</h2>
+      <div class="row"><label><input type="checkbox" id="windOn"> 바람 반영</label></div>
+      <div class="row"><label>풍속</label><input type="number" id="ws" value="3" step="0.5" min="0" max="30"><span class="u">m/s (비행 고도)</span></div>
+      <div class="row"><label>풍향</label><input type="number" id="wd" value="225" step="5" min="0" max="360"><span class="u">° 불어오는 방향 (북 0, 동 90)</span></div>
+      <div class="row"><label>돌풍</label><input type="number" id="wg" step="0.5" min="0" max="40"><span class="u">m/s (선택)</span></div>
+      <h2>고급</h2>
+      <div class="row"><label>경로 이탈 여유</label><input type="number" id="trk" value="0.5" step="0.1" min="0"><span class="u">m (11/27 최대 0.38 m)</span></div>
+      <div class="row"><label>기체 반경</label><input type="number" id="rad" value="0.52" step="0.01" min="0"><span class="u">m (X650 프로펠러 끝)</span></div>
+      <div class="row"><label><input type="checkbox" id="hex" checked> 육각형 격자 후보도 탐색 (권장)</label></div>
+      <h2>장애물 높이 (3차원)</h2>
+      <div class="row"><label>수직 여유</label><input type="number" id="vMargin" value="2" step="0.5" min="0.5" max="20"><span class="u">m, 장애물 꼭대기 위로 띄우는 높이</span></div>
+      <div class="row"><label>최대 고도</label><input type="number" id="maxAlt" value="30" step="1" min="2" max="30"><span class="u">m, 넘어가려고 올라갈 수 있는 한도</span></div>
+      <div class="row"><label><input type="checkbox" id="climbOver" checked> 높이가 있는 장애물은 위로 넘는 경로도 계산 (소모가 적은 쪽 선택)</label></div>
+      <p class="hint">① 금지구역 표의 '높이' 를 넣으면 장애물(건물·나무·철탑 등)로 봅니다. 비워 두면 높이와 상관없이 피하는 금지구역입니다.
+        높이는 이륙 지점 지면 기준이고, 고도는 미션 전체에서 하나입니다 (수직 상승 → 순항 → 수직 하강).</p>
+      <p class="hint">금지구역과의 계획 거리 = 여유거리 + 경로 이탈 여유 + 기체 반경. 기본값이면 1.0 + 0.5 + 0.52 = 2.02 m 입니다.</p>
+    </div>
+
+    <div class="pane" id="t4">
+      <div id="noResult" class="hint">아직 계획하지 않았습니다. 위의 <b>▶ 경로 계획</b>을 누르세요.</div>
+      <div id="errBox" class="err" style="display:none"></div>
+      <div id="result" style="display:none">
+        <div id="verdict"></div>
+        <div class="stats">
+          <div class="stat"><b id="rMah"></b><span>예상 소모 (mAh)</span></div>
+          <div class="stat"><b id="rMah95"></b><span>상한 +8 % (mAh)</span></div>
+          <div class="stat"><b id="rEnd"></b><span>착륙 잔량 (상한 기준)</span></div>
+          <div class="stat"><b id="rTime"></b><span>비행 시간</span></div>
+          <div class="stat"><b id="rLen"></b><span>비행 거리</span></div>
+          <div class="stat"><b id="rWp"></b><span>경로점 수</span></div>
+        </div>
+        <h2>금지구역과의 거리</h2>
+        <table class="list" id="clrTable"><thead><tr><th>구역</th><th>계획 경로 (m)</th><th>필요 (m)</th><th></th></tr></thead><tbody></tbody></table>
+        <div id="alt3d"></div>
+        <div id="warnBox"></div>
+        <h2>파일 저장</h2>
+        <div class="row"><label style="min-width:0">파일 이름</label><input type="text" id="stem" style="width:220px"></div>
+        <div class="dl">
+          <button id="dWp" class="primary">미션 .waypoints<small>Mission Planner·QGC 에서 열기</small></button>
+          <button id="dFence">지오펜스 .plan<small>QGroundControl 지오펜스</small></button>
+          <button id="dCsv">경로점 .csv<small>좌표·도달 시각 표</small></button>
+          <button id="dJson">결과 .json<small>판정·소모·거리 전체</small></button>
+        </div>
+        <h2>경로점</h2>
+        <table class="list" id="wpTable"><thead><tr><th>번호</th><th>위도</th><th>경도</th><th>구간 (m)</th><th>도달 (s)</th></tr></thead><tbody></tbody></table>
+        <p class="hint" id="planInfo"></p>
+      </div>
+    </div>
+    <div class="pane" id="t5">
+      <div class="safety">이 화면은 기체를 <b>조종하지 않습니다</b>. 시동·이륙·AUTO 전환·비상 조치는 조종사가 조종기로 합니다.
+        매개변수도 읽기만 합니다. 경보는 판단을 돕는 정보입니다.</div>
+      <h2><span class="step">1</span>연결</h2>
+      <div class="row"><label>연결 방식</label>
+        <select id="oKind">
+          <option value="serial">텔레메트리 무선 (COM 포트)</option>
+          <option value="udp">지상국이 넘겨주는 UDP</option>
+          <option value="tcp">SITL · TCP</option>
+          <option value="sim">모의 기체 (리허설)</option>
+          <option value="replay">비행 로그 재생 (.BIN)</option>
+        </select></div>
+      <div class="row" id="oRowPort"><label>포트 · 속도</label><select id="oPort" style="width:150px"></select>
+        <select id="oBaud"><option value="auto" selected>자동 (57600 → 115200)</option><option>57600</option><option>115200</option><option>921600</option></select>
+        <button id="oPorts" title="포트 목록 새로 고침">↻</button></div>
+      <div class="row" id="oRowUrl" style="display:none"><label>주소</label><input type="text" id="oUrl" style="width:200px"></div>
+      <div class="row" id="oRowLog" style="display:none"><label>로그 파일</label><input type="file" id="oLog" accept=".bin,.BIN" style="width:200px"></div>
+      <div class="row" id="oRowSpeed" style="display:none"><label>배속</label>
+        <select id="oSpeed"><option value="1">1배 (실제 시간)</option><option value="2">2배</option><option value="5" selected>5배</option><option value="20">20배</option><option value="0">바로 결과 (로그만)</option></select></div>
+      <div class="row" id="oRowFault" style="display:none"><label>고장 주입</label>
+        <select id="oFault"><option value="">없음 (정상 비행)</option><option value="wind">옆바람에 밀림</option><option value="drain">소모 +20 %</option>
+          <option value="gps">비행 중 RTK Fixed 끊김</option><option value="pack">덜 충전된 배터리 (실제 60 %, 기체 표시 100 %)</option>
+          <option value="all">모두</option></select></div>
+      <div class="row"><button id="oConnect" class="primary">연결</button><button id="oDisconnect" class="warn" disabled>끊기</button>
+        <span id="oStatus" class="hint">연결 안 됨</span></div>
+      <p class="hint" id="oPlanNote"></p>
+      <div id="oVeh" style="display:none">
+        <h2>기체 데이터 <span class="hint" id="oVehAge"></span></h2>
+        <div class="vgrid" id="oVehGrid"></div>
+        <div class="row"><button id="oUseStart">기체 위치를 출발점으로</button><button id="oUseBat">기체 배터리를 ③ 에 넣기</button></div>
+        <div class="vmsg" id="oVehMsg"></div>
+        <p class="hint">받은 데이터는 비행기록 폴더의 telemetry.tlog 로 그대로 남습니다 (Mission Planner · QGC 에서 다시 보기).</p>
+      </div>
+
+      <div id="oPre">
+        <h2><span class="step">2</span>비행 전 점검</h2>
+        <div class="row"><button id="oCheck" disabled>점검 실행</button><span class="hint">GPS·출발점·배터리·안전 매개변수를 읽어 판정</span></div>
+        <div id="oChecks"></div>
+        <div id="oBat"></div>
+        <h2><span class="step">3</span>미션 탑재 · 대조</h2>
+        <div class="row"><button id="oUpload" class="primary" disabled>미션 올리기 + 대조</button>
+          <label style="font-size:12px;min-width:0"><input type="checkbox" id="oFence"> 지오펜스도</label></div>
+        <div class="row"><button id="oVerify" disabled>대조만</button><span class="hint">지상국에서 .waypoints 를 올렸을 때</span></div>
+        <div id="oUploads"></div>
+        <div class="row" id="oRowSimGo" style="display:none"><button id="oSimGo" class="go">모의 기체 이륙 (시동 + AUTO)</button></div>
+      </div>
+
+      <h2 id="oLiveH"><span class="step">4</span>실시간 분석</h2>
+      <div id="opBanner">대기<small>연결하면 기체 상태가 여기에 나옵니다</small></div>
+      <div id="opAlerts"></div>
+      <div class="stats">
+        <div class="stat"><b id="oAlt">–</b><span>고도 (m)</span></div>
+        <div class="stat" id="sXt"><b id="oXt">–</b><span>경로 이탈 (m)</span></div>
+        <div class="stat"><b id="oProg">–</b><span>진행</span></div>
+        <div class="stat" id="sClr"><b id="oClr">–</b><span>금지구역 이격 (끝, m)</span></div>
+        <div class="stat" id="sMah"><b id="oMah">–</b><span>소모 / 예측 (mAh)</span></div>
+        <div class="stat" id="sEnd"><b id="oEnd">–</b><span>예상 착륙 잔량</span></div>
+      </div>
+      <p class="hint" id="oSub"></p>
+      <canvas class="chart" id="cMah"></canvas>
+      <p class="hint">위: 소모 mAh (주황 실측, 파랑 점선 예측, 회색 상한 +8 %) · 아래: 가장 가까운 금지구역까지 기체 끝 거리 (빨간 선 = 여유거리)</p>
+      <div id="opLog"></div>
+
+      <div id="oRep" style="display:none">
+        <h2><span class="step">5</span>비행 후 보고서</h2>
+        <div id="oVerdict" class="box"></div>
+        <table class="list" id="oRepTable"><thead><tr><th>항목</th><th>실측</th><th>계획·기준</th><th></th></tr></thead><tbody></tbody></table>
+        <p class="hint" id="oRepNote"></p>
+        <div class="dl">
+          <button id="oDlRep" class="primary">보고서 .json<small>판정·이격·소모 전체</small></button>
+          <button id="oDlCsv">원시 기록 .csv<small>0.2 s 마다 위치·소모·지표</small></button>
+          <button id="oDlEv">사건 .jsonl<small>경보·모드 변경 시각</small></button>
+          <button id="oDlWp">올린 미션 .waypoints<small>비행 기록 폴더 사본</small></button>
+        </div>
+        <p class="hint" id="oDir"></p>
+      </div>
+    </div>
+    <footer><span id="srv">서버 확인 중…</span> · 입력은 이 브라우저에 자동 저장됩니다.</footer>
+  </aside>
+</main>
+<script src="/static/vendor/leaflet.js"></script>
+<script src="/static/field.js"></script>
+<script src="/static/field_ops.js"></script>
+<script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
+<script type="module" src="/static/field3d.js"></script>
+</body>
+</html>

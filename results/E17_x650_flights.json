@@ -1,0 +1,216 @@
+{
+ "n": 9,
+ "reserve": 20.0,
+ "capacity_mah": 10000.0,
+ "flights": [
+  {
+   "file": "FC로그_00000017.BIN",
+   "alt": 15.0,
+   "speed": 5.0,
+   "used_mah": 517.7,
+   "pred_mah": 486.6,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 525.528,
+    "s0": 25.25528,
+    "end_pct": 20.07828,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0649,
+    "bound_mah": 518.18034,
+    "s0": 25.1818034,
+    "end_pct": 20.0048034,
+    "ok": true
+   }
+  },
+  {
+   "file": "FC로그_00000018.BIN",
+   "alt": 15.0,
+   "speed": 3.0,
+   "used_mah": 688.3,
+   "pred_mah": 677.8,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 732.024,
+    "s0": 27.32024,
+    "end_pct": 20.43724,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0649,
+    "bound_mah": 721.7892199999999,
+    "s0": 27.217892199999998,
+    "end_pct": 20.3348922,
+    "ok": true
+   }
+  },
+  {
+   "file": "FC로그_00000019.BIN",
+   "alt": 15.0,
+   "speed": 5.0,
+   "used_mah": 532.5,
+   "pred_mah": 524.5,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 566.46,
+    "s0": 25.6646,
+    "end_pct": 20.3396,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0649,
+    "bound_mah": 558.54005,
+    "s0": 25.5854005,
+    "end_pct": 20.2604005,
+    "ok": true
+   }
+  },
+  {
+   "file": "FC로그_00000020.BIN",
+   "alt": 15.0,
+   "speed": 7.0,
+   "used_mah": 487.8,
+   "pred_mah": 475.2,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 513.216,
+    "s0": 25.13216,
+    "end_pct": 20.25416,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0649,
+    "bound_mah": 506.04047999999995,
+    "s0": 25.0604048,
+    "end_pct": 20.1824048,
+    "ok": true
+   }
+  },
+  {
+   "file": "FC로그_00000022.BIN",
+   "alt": 15.0,
+   "speed": 7.0,
+   "used_mah": 411.0,
+   "pred_mah": 416.6,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 449.92800000000005,
+    "s0": 24.49928,
+    "end_pct": 20.38928,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0649,
+    "bound_mah": 443.63734,
+    "s0": 24.4363734,
+    "end_pct": 20.3263734,
+    "ok": true
+   }
+  },
+  {
+   "file": "FC로그_00000026.BIN",
+   "alt": 7.0,
+   "speed": 3.0,
+   "used_mah": 351.8,
+   "pred_mah": 363.1,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 392.148,
+    "s0": 23.92148,
+    "end_pct": 20.403480000000002,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0649,
+    "bound_mah": 386.66519,
+    "s0": 23.8666519,
+    "end_pct": 20.3486519,
+    "ok": true
+   }
+  },
+  {
+   "file": "FC로그_00000027.BIN",
+   "alt": 3.0,
+   "speed": 3.0,
+   "used_mah": 292.0,
+   "pred_mah": 314.4,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 339.552,
+    "s0": 23.39552,
+    "end_pct": 20.47552,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0649,
+    "bound_mah": 334.80456,
+    "s0": 23.3480456,
+    "end_pct": 20.4280456,
+    "ok": true
+   }
+  },
+  {
+   "file": "FC로그_00000028.BIN",
+   "alt": 3.0,
+   "speed": 3.0,
+   "used_mah": 298.7,
+   "pred_mah": 311.3,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 336.204,
+    "s0": 23.36204,
+    "end_pct": 20.37504,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0649,
+    "bound_mah": 331.50337,
+    "s0": 23.3150337,
+    "end_pct": 20.3280337,
+    "ok": true
+   }
+  },
+  {
+   "file": "FC로그_00000029.BIN",
+   "alt": 10.0,
+   "speed": 3.0,
+   "used_mah": 396.2,
+   "pred_mah": 370.5,
+   "adopted": {
+    "margin": 0.08,
+    "bound_mah": 400.14000000000004,
+    "s0": 24.0014,
+    "end_pct": 20.0394,
+    "ok": true
+   },
+   "nested": {
+    "margin": 0.0601,
+    "bound_mah": 392.76705000000004,
+    "s0": 23.9276705,
+    "end_pct": 19.9656705,
+    "ok": false
+   }
+  }
+ ],
+ "adopted": {
+  "success": 9,
+  "n": 9,
+  "rate": 1.0,
+  "ci": [
+   0.7008472464490407,
+   1.0
+  ],
+  "end_min": 20.0394
+ },
+ "nested": {
+  "success": 8,
+  "n": 9,
+  "rate": 0.8888888888888888,
+  "ci": [
+   0.5649937852319399,
+   0.9801096286728695
+  ],
+  "end_min": 19.9656705
+ }
+}

@@ -10,3 +10,4 @@ results/*_partial.pkl
 dist/
 build/
 *.egg-info/
+flights/
