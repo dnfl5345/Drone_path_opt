@@ -149,8 +149,12 @@ def copy_examples(dst: Path):
 def build(name: str, do_zip: bool) -> Path:
     out = TOP / name
     if out.exists():
-        shutil.rmtree(out)
-    out.mkdir()
+        try:
+            shutil.rmtree(out)
+        except PermissionError:      # 폴더를 연 창이 있으면 폴더 자체는 못 지운다 – 내용만 비우고 그대로 쓴다
+            for c in list(out.iterdir()):
+                shutil.rmtree(c) if c.is_dir() else c.unlink()
+    out.mkdir(exist_ok=True)
     copy_runtime(out / "python")
     copy_app(out / "app")
     copy_examples(out / "예제")

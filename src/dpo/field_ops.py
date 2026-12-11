@@ -66,6 +66,9 @@ class FlightPlan:
     name: str = "plan"
     items: list = dc_field(default_factory=list)       # 올릴 미션 항목 (field.mission_items 형식)
     fence: list = dc_field(default_factory=list)       # 올릴 지오펜스 [(inclusion, [(lat, lon)…])]
+    wind: tuple | None = None                          # 계획에 쓴 바람 (북, 동) – 예측 곡선·상한을 계획과 같게
+    conf: float = 95.0
+    wind_sd: float | None = None
     over: list = dc_field(default_factory=list)        # 위로 넘는 장애물 [(Zone, 꼭대기 높이 m)] – 그 위에서는 고도로 이격 감시
     vmargin: float = 2.0
 
@@ -76,7 +79,7 @@ class FlightPlan:
         for L in self.legs:
             self.cum.append(self.cum[-1] + L)
         hd = [(math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) + 360) % 360 for a, b in zip(self.path[:-1], self.path[1:])]
-        self.pred = F.predict(self.legs, self.alt, self.speed, end=self.end, headings=hd)
+        self.pred = F.predict(self.legs, self.alt, self.speed, end=self.end, headings=hd, wind=self.wind, conf=self.conf, wind_sd=self.wind_sd)
         m = F.X650_FIELD
         # 예측 누적 소모 곡선: 진행 거리 s → (시간, mAh). 이륙 끝 = s 0, 마지막 경로점 = s 끝
         self.t_leg0 = [self.pred["takeoff_s"]]
@@ -120,7 +123,7 @@ class FlightPlan:
         return cls(frame=r.frame, path_ll=[tuple(p) for p in res["mission_path"]], alt=alt, speed=r.speed,
                    end="rtl" if r.round_trip else "land", zones=zones, radius=r.radius, tracking=r.tracking,
                    capacity=r.capacity_mah, start_mah=r.remaining_mah, reserve_pct=r.reserve_pct, name=name, items=items, fence=fence,
-                   over=over_z, vmargin=r.vmargin)
+                   over=over_z, vmargin=r.vmargin, wind=r.wind, conf=r.conf, wind_sd=r.wind_sd)
 
     @classmethod
     def from_mission(cls, cmds: list, req: dict | None = None, name="log mission"):

@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import heapq
 import json
+import functools
 import math
 import sys
 from dataclasses import dataclass, field
@@ -53,6 +54,10 @@ X650_FIELD = dict(
     # 바람: 순항 소모율 = rate_cruise + rate_per_va × (대기속도 − 설정 속도).  대기속도가 빠를수록 전력이 준다 (전이 양력).
     # 11/27 구간 34개를 Open-Meteo 바람으로 맞춤 (scripts/validate_field_wind.py): 편도 구간 오차 4.9 → 4.0 %.
     rate_per_va=-0.147,
+    # 신뢰수준: 예측 오차의 표준편차 (리브-원-아웃 9회의 전체 소모 오차 −6.5 ~ +7.7 %, 표준편차 4.7 %)
+    err_sd=0.047, err_n=9,
+    # 바람 불확실성 (성분별 표준편차 m/s). forecast: 11/27 9회에서 Open-Meteo 예보와 기체 자세로 추정한 바람의 차이 1.86 m/s
+    wind_sd=dict(forecast=1.9, vehicle=1.0, measured=1.0, manual=1.5, unknown=3.0),
 )
 
 LIMITS = dict(speed=(1.0, 10.0), alt=(2.0, 30.0), margin=(0.0, 50.0), extent_m=2000.0, zones=50, vertices=200, height=120.0, vmargin=(0.5, 20.0))
@@ -92,10 +97,69 @@ def airspeed(speed, hdg_deg, wind):
     return math.hypot(speed * math.cos(c) - wind[0], speed * math.sin(c) - wind[1])
 
 
-def predict(legs_m, alt, speed, end="rtl", m=X650_FIELD, headings=None, wind=None):
+def _t_cdf(x, nu):
+    """스튜던트 t 분포 누적확률 (심프슨 적분, 표준 라이브러리만)."""
+    c = math.gamma((nu + 1) / 2) / (math.sqrt(nu * math.pi) * math.gamma(nu / 2))
+    f = lambda u: c * (1 + u * u / nu) ** (-(nu + 1) / 2)  # noqa: E731
+    a = abs(x)
+    if a > 40.0:                       # 꼬리 확률 < 1e-9
+        return 1.0 if x > 0 else 0.0
+    n = 2000
+    h = a / n
+    area = (f(0) + f(a) + 4 * sum(f((2 * k - 1) * h) for k in range(1, n // 2 + 1)) + 2 * sum(f(2 * k * h) for k in range(1, n // 2))) * h / 3 if a > 0 else 0.0
+    return 0.5 + math.copysign(min(area, 0.5), x)
+
+
+@functools.lru_cache(maxsize=64)
+def _t_quantile(p, nu):
+    lo, hi = 0.0, 60.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if _t_cdf(mid, nu) < p else (lo, mid)
+    return (lo + hi) / 2
+
+
+_GH5 = ((0.0, 0.5333333333), (1.3556261800, 0.2220759220), (-1.3556261800, 0.2220759220),
+        (2.8569700139, 0.0112574113), (-2.8569700139, 0.0112574113))      # 가우스-에르미트 5점 (표준정규)
+
+
+def predict(legs_m, alt, speed, end="rtl", m=X650_FIELD, headings=None, wind=None, conf=95.0, wind_sd=None):
     """미션 하나의 예상 시간·소모.  legs_m: 수평 구간 길이 [m] 목록 (이륙 지점에서 시작).
     end: 'rtl' (마지막 경로점이 홈 위, RTL 로 착륙) | 'land' (마지막 경로점에서 NAV_LAND).
-    headings·wind 를 주면 구간마다 대기속도로 순항 소모율을 고친다 (바람 0 이면 주지 않은 것과 같다)."""
+    headings·wind 를 주면 구간마다 대기속도로 순항 소모율을 고친다 (바람 0 이면 주지 않은 것과 같다).
+
+    신뢰수준 conf [%] 의 소모 상한 (mah_p95 – 이름은 예전 그대로, 값은 conf 의 상한):
+      모델 오차  실측 9회의 오차 표준편차 err_sd 로 t 분포(자유도 8) 예측구간
+      바람 오차  wind_sd [m/s, 성분별] 를 주면 바람 벡터를 평균 wind · 표준편차 wind_sd 의 정규분포로 보고 소모의 퍼짐을 계산
+      상한 = 평균 + t(conf) × √(모델² + 바람²)"""
+    out = _predict0(legs_m, alt, speed, end, m, headings, wind)
+    total = out["mah_total"]
+    mean_w, sd_w = total, 0.0
+    if wind_sd and headings is not None:
+        w0 = wind or (0.0, 0.0)
+        vals = [(wa * wb, _predict0(legs_m, alt, speed, end, m, headings, (w0[0] + wind_sd * xa, w0[1] + wind_sd * xb))["mah_total"])
+                for xa, wa in _GH5 for xb, wb in _GH5]
+        mean_w = sum(w * v for w, v in vals)
+        sd_w = math.sqrt(max(0.0, sum(w * (v - mean_w) ** 2 for w, v in vals)))
+    nu = m["err_n"] - 1
+    sd_m = m["err_sd"] * math.sqrt(1 + 1 / m["err_n"]) * total
+    sd = math.hypot(sd_m, sd_w)
+    center = max(total, mean_w)
+    tq = _t_quantile(min(max(conf, 50.0), 99.9) / 100.0, nu)
+    out["mah_p95"] = center + tq * sd
+    out["conf"] = dict(level_pct=conf, upper_mah=out["mah_p95"], center_mah=center, sd_mah=sd, sd_model_mah=sd_m, sd_wind_mah=sd_w,
+                       wind_sd_ms=wind_sd, t=tq, dof=nu)
+    return out
+
+
+def prob_within(budget_mah, conf: dict) -> float:
+    """소모가 budget_mah 이하일 확률 [%] (predict 의 conf 로)."""
+    if conf["sd_mah"] <= 0:
+        return 100.0 if budget_mah >= conf["center_mah"] else 0.0
+    return 100.0 * _t_cdf((budget_mah - conf["center_mah"]) / conf["sd_mah"], conf["dof"])
+
+
+def _predict0(legs_m, alt, speed, end="rtl", m=X650_FIELD, headings=None, wind=None):
     t_to = m["takeoff_c0"] + m["takeoff_per_m"] * alt
     t_legs = [leg_time(L, speed, m) for L in legs_m]
     t_end = (m["rtl_c0"] if end == "rtl" else m["land_c0"]) + descent_time(alt, m)
@@ -108,7 +172,7 @@ def predict(legs_m, alt, speed, end="rtl", m=X650_FIELD, headings=None, wind=Non
                landing=t_end * m["rate_descent"])
     total = sum(mah.values())
     return dict(time_s=t_to + sum(t_legs) + t_end, airborne_s=t_to + sum(t_legs) + t_end, takeoff_s=t_to, cruise_s=sum(t_legs),
-                landing_s=t_end, leg_s=t_legs, leg_airspeed=va, mah=mah, mah_total=total, mah_p95=total * (1.0 + m["err_p95"]))
+                landing_s=t_end, leg_s=t_legs, leg_airspeed=va, mah=mah, mah_total=total)
 
 
 # ----------------------------------------------------------------- 입력
@@ -142,6 +206,9 @@ class Request:
     vmargin: float = 2.0               # 장애물 위로 넘을 때 꼭대기와 띄우는 높이 [m] (고도 유지 오차 포함)
     max_alt: float = 30.0              # 넘어가려고 올라갈 수 있는 최대 고도 [m]
     climb_over: bool = True            # 높이가 있는 장애물은 위로 넘는 경로도 계산
+    conf: float = 95.0                 # 신뢰수준 [%] – 이 수준의 소모 상한으로 가능/불가를 판정하고 고도(돌기/넘기)를 고른다
+    wind_sd: float = X650_FIELD["wind_sd"]["unknown"]   # 바람 불확실성 [m/s, 성분별 표준편차]
+    wind_source: str = "unknown"
 
 
 def _ll(p, what):
@@ -166,7 +233,10 @@ def parse_request(d: dict) -> Request:
       reserve_pct              (20)
       vehicle                  {radius_m (0.52), tracking_error_m (0.5)}
       snap_goal                (false) 목적지가 여유 안에 있으면 가장 가까운 가능 지점으로 옮김
-      wind                     {speed_ms, from_deg (불어오는 방향, 북 0° 시계 방향), gust_ms}  (없으면 바람 0)
+      confidence_pct           (95)  신뢰수준 50–99.9 %. 이 수준의 소모 상한으로 가능/불가를 판정
+      wind                     {speed_ms, from_deg (불어오는 방향, 북 0° 시계 방향), gust_ms,
+                                source: manual|forecast|vehicle|measured, uncertainty_ms (성분별 표준편차; 없으면 source 별 기본값)}
+                               없으면 '바람 모름' (평균 0, 불확실성 3 m/s) 으로 상한에 반영
                                비행 고도의 바람. 기상 예보(지상 10 m)를 쓰면 고도 보정은 호출하는 쪽에서.
       hex_hybrid               (true) 육각형 격자 A* + 펴기 경로도 후보로 계산해 더 빠른 쪽을 고름
       no_fly[].height_m        (없음) 장애물 꼭대기 높이 [m, 이륙 지점 지면 기준]. 없으면 높이와 상관없이 피함 (공역·안전 구역)
@@ -225,6 +295,20 @@ def parse_request(d: dict) -> Request:
             raise ValueError("wind.speed_ms 는 0–30 m/s")
         wind = (-ws * math.cos(math.radians(wd)), -ws * math.sin(math.radians(wd)))
         wind_info = dict(speed_ms=ws, from_deg=wd % 360, gust_ms=float(w["gust_ms"]) if w.get("gust_ms") is not None else None)
+        wsrc = str(w.get("source", "manual"))
+        if wsrc not in X650_FIELD["wind_sd"] or wsrc == "unknown":
+            raise ValueError("wind.source 는 manual | forecast | vehicle | measured")
+        wsd = float(w["uncertainty_ms"]) if w.get("uncertainty_ms") is not None else X650_FIELD["wind_sd"][wsrc]
+        if wind_info["gust_ms"] is not None:
+            wsd = max(wsd, (wind_info["gust_ms"] - ws) / 2.0)        # 돌풍이 크면 그만큼 넓게
+        if not 0 <= wsd <= 10:
+            raise ValueError("wind.uncertainty_ms 는 0–10 m/s")
+        wind_info.update(source=wsrc, uncertainty_ms=round(wsd, 2))
+    else:
+        wsrc, wsd = "unknown", X650_FIELD["wind_sd"]["unknown"]
+    conf = float(d.get("confidence_pct", 95.0))
+    if not 50.0 <= conf <= 99.9:
+        raise ValueError("confidence_pct 는 50–99.9 %")
     veh = d.get("vehicle") or {}
     r = Request(start=s, goal=g, zones=zones, flyable=flyable, speed=sp, alt=alt, round_trip=bool(d.get("round_trip", True)),
                 capacity_mah=cap, remaining_mah=rem, reserve_pct=float(d.get("reserve_pct", 20.0)),
@@ -232,7 +316,7 @@ def parse_request(d: dict) -> Request:
                 snap_goal=bool(d.get("snap_goal", False)), wind=wind, wind_info=wind_info,
                 hex_hybrid=bool(d.get("hex_hybrid", True)), frame=fr,
                 vmargin=float(d.get("vertical_margin_m", 2.0)), max_alt=float(d.get("max_altitude_m", LIMITS["alt"][1])),
-                climb_over=bool(d.get("climb_over", True)))
+                climb_over=bool(d.get("climb_over", True)), conf=conf, wind_sd=wsd, wind_source=wsrc)
     if not LIMITS["vmargin"][0] <= r.vmargin <= LIMITS["vmargin"][1]:
         raise ValueError(f"vertical_margin_m 은 {LIMITS['vmargin'][0]:g}–{LIMITS['vmargin'][1]:g} m")
     if not alt <= r.max_alt <= LIMITS["alt"][1]:
@@ -417,7 +501,7 @@ def plan(req: dict | Request) -> dict:
             raise ValueError("금지구역을 옆으로 돌거나 위로 넘는 경로가 모두 없습니다: " +
                              "; ".join(f"{t['altitude_m']:g} m – {t['why']}" for t in tried))
         raise err0 or ValueError("경로가 없습니다")
-    best = min(good, key=lambda t: (t["mah"], t["altitude_m"]))
+    best = min(good, key=lambda t: (t["mah_p95"], t["altitude_m"]))        # 신뢰수준 상한이 가장 적은 안
     res = best["res"]
     A = best["altitude_m"]
     fr = r.frame
@@ -501,7 +585,7 @@ def _plan2d(r: Request) -> dict:
     full = path + path[-2::-1] if r.round_trip else path
     legs = [math.dist(a, b) for a, b in zip(full[:-1], full[1:])]
     hdgs = [(math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) + 360) % 360 for a, b in zip(full[:-1], full[1:])]
-    pr = predict(legs, r.alt, r.speed, end="rtl" if r.round_trip else "land", headings=hdgs, wind=r.wind)
+    pr = predict(legs, r.alt, r.speed, end="rtl" if r.round_trip else "land", headings=hdgs, wind=r.wind, conf=r.conf, wind_sd=r.wind_sd)
     # 검증 범위
     lo, hi = X650_FIELD["valid"]["speed"]
     if not lo <= r.speed <= hi:
@@ -525,8 +609,12 @@ def _plan2d(r: Request) -> dict:
     rem_after95 = r.remaining_mah - pr["mah_p95"]
     pct = lambda v: 100.0 * v / r.capacity_mah  # noqa: E731
     go = pct(rem_after95) >= r.reserve_pct
-    decision = dict(go=go, word="가능" if go else "불가",
-                    reason=(f"95 % 상한 소모 후 잔량 {pct(rem_after95):.1f} % {'≥' if go else '<'} 예비 {r.reserve_pct:g} %"))
+    cf = pr["conf"]
+    p_keep = prob_within(r.remaining_mah - r.capacity_mah * r.reserve_pct / 100.0, cf)
+    decision = dict(go=go, word="가능" if go else "불가", confidence_pct=r.conf, reserve_kept_prob_pct=round(min(p_keep, 99.9), 1),
+                    reason=(f"신뢰수준 {r.conf:g} % 상한 소모 후 잔량 {pct(rem_after95):.1f} % {'≥' if go else '<'} 예비 {r.reserve_pct:g} %"))
+    if r.wind_source == "unknown":
+        warn.append(f"바람 정보 없음: 평균 0, 불확실성 ±{r.wind_sd:g} m/s 로 상한에 반영했습니다 (현장 기상을 받으면 상한이 좁아집니다)")
     names = [z.name for z in r.zones]
     clear = _clearance(path, zp, names)
     need = {z.name: round(z.margin + r.tracking + r.radius, 3) for z in r.zones}
@@ -555,7 +643,14 @@ def _plan2d(r: Request) -> dict:
         battery=dict(capacity_mah=r.capacity_mah, start_mah=round(r.remaining_mah, 1), start_pct=round(pct(r.remaining_mah), 1),
                      predicted_mah=round(pr["mah_total"], 1), predicted_mah_p95=round(pr["mah_p95"], 1),
                      breakdown_mah={k: round(v, 1) for k, v in pr["mah"].items()},
-                     end_pct=round(pct(rem_after), 1), end_pct_p95=round(pct(rem_after95), 1), reserve_pct=r.reserve_pct),
+                     end_pct=round(pct(rem_after), 1), end_pct_p95=round(pct(rem_after95), 1), reserve_pct=r.reserve_pct,
+                     confidence=dict(level_pct=r.conf, upper_mah=round(cf["upper_mah"], 1),
+                                     margin_mah=round(cf["upper_mah"] - pr["mah_total"], 1),
+                                     margin_pct_of_pred=round(100 * (cf["upper_mah"] / pr["mah_total"] - 1), 1),
+                                     sd_model_mah=round(cf["sd_model_mah"], 1), sd_wind_mah=round(cf["sd_wind_mah"], 1),
+                                     wind_source=r.wind_source, wind_uncertainty_ms=r.wind_sd,
+                                     reserve_kept_prob_pct=round(min(p_keep, 99.9), 1),
+                                     note="상한 = 예측 + t × √(모델 오차² + 바람 불확실성²). 모델 오차는 11/27 실측 9회 (표준편차 4.7 %, 자유도 8)")),
         decision=decision,
         clearance=dict(planned_min_m=clear, required_m=need,
                        note="계획 경로(기체 중심)와 금지구역 경계 사이 최소 거리. 필요값 = 여유거리 + 경로 이탈 + 기체 반경"),
@@ -566,6 +661,41 @@ def _plan2d(r: Request) -> dict:
         fc_settings=("FC 지오펜스 함께 사용 권장: FENCE_ENABLE=1, FENCE_TYPE 에 다각형(4) 포함, "
                      "FENCE_ACTION 은 금지구역을 가로지르지 않는 동작(4 Brake 등)을 현장과 협의. "
                      "BATT_LOW_MAH·BATT_CRT_MAH 도 0 이 아닌 값으로 (11/27 로그는 둘 다 0)."))
+
+
+# ----------------------------------------------------------------- 현장 기상 (인터넷)
+WX_URL = "https://api.open-meteo.com/v1/forecast"
+WX_Z0 = 0.05          # 거칠기 길이 [m] (짧은 풀·활주로) – 지상 10 m 바람을 비행 고도로 옮길 때
+
+
+def fetch_weather(lat, lon, alt_m=10.0, timeout=8.0, _open=None):
+    """현장 좌표의 지금 바람 (Open-Meteo, 열쇠 없이 쓰는 공개 예보. 15분 간격 지상 10 m).
+    좌표는 소수 둘째 자리(약 1 km)로 줄여 보낸다. 비행 고도로는 로그 법칙 u(z) = u10·ln(z/z0)/ln(10/z0).
+    반환: wind 요청에 그대로 넣을 수 있는 값 + 앞으로 2시간 범위."""
+    import urllib.parse
+    import urllib.request
+    q = urllib.parse.urlencode(dict(latitude=round(float(lat), 2), longitude=round(float(lon), 2),
+                                    current="wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m",
+                                    minutely_15="wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+                                    forecast_minutely_15=8, wind_speed_unit="ms", timezone="auto"))
+    opener = _open or (lambda url: urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "dpo-field"}), timeout=timeout).read())
+    d = json.loads(opener(WX_URL + "?" + q))
+    c = d["current"]
+    z = min(max(float(alt_m), 2.0), 100.0)
+    k = math.log(z / WX_Z0) / math.log(10.0 / WX_Z0)
+    m15 = d.get("minutely_15") or {}
+    sp = [v for v in (m15.get("wind_speed_10m") or []) if v is not None]
+    gu = [v for v in (m15.get("wind_gusts_10m") or []) if v is not None]
+    out = dict(speed_ms=round(c["wind_speed_10m"] * k, 1), from_deg=round(float(c["wind_direction_10m"])) % 360,
+               gust_ms=round(max(c["wind_gusts_10m"], c["wind_speed_10m"]) * k, 1) if c.get("wind_gusts_10m") is not None else None,
+               source="forecast", uncertainty_ms=X650_FIELD["wind_sd"]["forecast"],
+               speed_10m_ms=round(c["wind_speed_10m"], 1), altitude_m=z, height_factor=round(k, 3),
+               temperature_c=c.get("temperature_2m"), time=c.get("time"), timezone=d.get("timezone"),
+               next_2h=dict(speed_min_ms=round(min(sp) * k, 1), speed_max_ms=round(max(sp) * k, 1),
+                            gust_max_ms=round(max(gu) * k, 1) if gu else None) if sp else None,
+               provider="Open-Meteo (api.open-meteo.com) 15분 예보, 지상 10 m → 비행 고도 보정",
+               note="예보값입니다. 11/27 고성에서 기체가 느낀 바람과 성분별 1.9 m/s 차이가 났고, 이 차이를 불확실성으로 상한에 넣습니다.")
+    return out
 
 
 # ----------------------------------------------------------------- 출력 파일
@@ -684,6 +814,16 @@ def serve(host="127.0.0.1", port=8766, open_browser=False, flights_dir="flights"
                 return self._file("field.html")
             if path.startswith("/static/"):
                 return self._file(path[len("/static/"):])
+            if path == "/api/field/weather":
+                import urllib.parse
+                qs = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                try:
+                    wx = fetch_weather(float(qs["lat"][0]), float(qs["lon"][0]), float(qs.get("alt", ["10"])[0]))
+                    return self._send(200, dict(ok=True, weather=wx))
+                except (KeyError, ValueError) as ex:
+                    return self._send(400, dict(ok=False, error=f"lat, lon 이 필요합니다 ({ex})"))
+                except Exception as ex:  # noqa – 인터넷 없음·시간 초과
+                    return self._send(502, dict(ok=False, error=f"현장 기상을 받지 못했습니다 (인터넷 연결 확인): {type(ex).__name__}"))
             if path == "/api/field/health":
                 return self._send(200, dict(ok=True, mode="field", model=X650_FIELD["source"]))
             if path == "/api/field/ops/state":

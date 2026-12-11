@@ -5,7 +5,58 @@ import { OrbitControls } from "/static/vendor/OrbitControls.js";
 
 const C = { nofly: 0xD7263D, avoid: 0xB23A48, over: 0xE8A33D, path: 0x1B6CA8, fly: 0x2CA58D, veh: 0xE46C0A, ground: 0xC9D3C4 };
 const R_E = 6378137.0;
-let renderer = null, scene, camera, controls, root, vehMesh = null, origin = null, timer = null, center = new THREE.Vector3(), span = 60;
+let renderer = null, scene, camera, controls, root, vehMesh = null, meMesh = null, origin = null, timer = null, center = new THREE.Vector3(), span = 60;
+let satSeq = 0;
+
+// ---- 지면에 위성 사진·지도 (인터넷이 될 때만. 안 되면 단색 지면 그대로)
+const TILE = {
+  esri: { url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, maxZ: 18 },
+  osm: { url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, maxZ: 19 },
+};
+const lon2x = (lon, z) => ((lon + 180) / 360) * 2 ** z;
+const lat2y = (lat, z) => ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z;
+const x2lon = (x, z) => (x / 2 ** z) * 360 - 180;
+const y2lat = (y, z) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) * 180) / Math.PI;
+function unenu(x, zs) {      // ENU (x 동, z 남) → [위도, 경도]
+  return [origin[0] + ((-zs / R_E) * 180) / Math.PI, origin[1] + ((x / (R_E * Math.cos((origin[0] * Math.PI) / 180))) * 180) / Math.PI];
+}
+function satellite(gc, gs, ground, grid) {
+  const kind = $("base").value;
+  const T = TILE[kind];
+  const seq = ++satSeq;
+  if (!T) return;
+  const nw = unenu(gc.x - gs / 2, gc.z - gs / 2), se = unenu(gc.x + gs / 2, gc.z + gs / 2);
+  let z = T.maxZ, x0, x1, y0, y1;
+  for (; z > 10; z--) {      // 타일 36장 이하가 되는 가장 자세한 단계
+    x0 = Math.floor(lon2x(nw[1], z)); x1 = Math.floor(lon2x(se[1], z)); y0 = Math.floor(lat2y(nw[0], z)); y1 = Math.floor(lat2y(se[0], z));
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 36) break;
+  }
+  const nx = x1 - x0 + 1, ny = y1 - y0 + 1;
+  const cv = document.createElement("canvas");
+  cv.width = nx * 256; cv.height = ny * 256;
+  const g = cv.getContext("2d");
+  let left = nx * ny, okN = 0;
+  const done = () => {
+    if (--left > 0 || seq !== satSeq || okN < nx * ny * 0.6 || !ground.parent) return;
+    try { cv.toDataURL(); } catch (e) { return; }           // 교차 출처로 막힌 그림이면 포기
+    const a = enu(y2lat(y0, z), x2lon(x0, z)), b = enu(y2lat(y1 + 1, z), x2lon(x1 + 1, z));     // 타일 묶음의 북서·남동 모서리
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    ground.geometry.dispose();
+    ground.geometry = new THREE.PlaneGeometry(b.x - a.x, b.z - a.z);
+    ground.position.set((a.x + b.x) / 2, -0.02, (a.z + b.z) / 2);
+    ground.material.dispose();
+    ground.material = new THREE.MeshBasicMaterial({ map: tex });
+    grid.material.transparent = true; grid.material.opacity = 0.18;
+  };
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => { g.drawImage(im, (tx - x0) * 256, (ty - y0) * 256, 256, 256); okN++; done(); };
+    im.onerror = done;
+    im.src = T.url(z, tx, ty);
+  }
+}
 
 function enu(lat, lon, h = 0) {
   const x = (lon - origin[1]) * Math.PI / 180 * R_E * Math.cos(origin[0] * Math.PI / 180);
@@ -100,7 +151,7 @@ function build() {
   if (root) { scene.remove(root); root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
   root = new THREE.Group();
   scene.add(root);
-  vehMesh = null;
+  vehMesh = null; meMesh = null;
   const r = S.result && !S.stale ? S.result : null;
   const t3 = r && r.three_d;
   const pts = [].concat(...S.zones.map((z) => z.polygon), S.fly || [], S.start ? [S.start] : [], S.goal ? [S.goal] : []);
@@ -129,6 +180,7 @@ function build() {
   const grid = new THREE.GridHelper(gs, Math.round(gs / 5), 0x8D9A88, 0xAAB6A6);
   grid.position.set(gc.x, 0, gc.z);
   root.add(grid);
+  satellite(gc, gs, ground, grid);
   // 북쪽 표시
   const nl = label("N ↑", "#33414D", 1.2);
   nl.position.set(center.x, 0.5, center.z - span * 0.8 - 3);
@@ -198,6 +250,24 @@ function drawVehicle() {
   vehMesh.children[2].scale.y = p.y;        // 지면까지 점선
 }
 
+function drawMe() {
+  const m = typeof window.myPos === "function" ? window.myPos() : null;
+  if (!origin || !root) return;
+  if (!m) { if (meMesh) { root.remove(meMesh); meMesh = null; } return; }
+  if (!meMesh) {
+    meMesh = new THREE.Group();
+    const pin = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 16), new THREE.MeshLambertMaterial({ color: 0x2F6FED }));
+    pin.rotation.x = Math.PI; pin.position.y = 0.8;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x2F6FED, transparent: true, opacity: 0.15, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03;
+    const lb = label("내 위치", "#2F6FED", 0.8); lb.position.y = 2.3;
+    meMesh.add(pin, disc, lb);
+    root.add(meMesh);
+  }
+  meMesh.position.copy(enu(m.lat, m.lon, 0));
+  meMesh.children[1].scale.setScalar(Math.max(m.acc, 1));
+}
+
 window.View3D = {
   open() {
     $("view3d").style.display = "";
@@ -206,7 +276,7 @@ window.View3D = {
     resize();
     if (build()) view("side");
     clearInterval(timer);
-    timer = setInterval(drawVehicle, 500);
+    timer = setInterval(() => { drawVehicle(); drawMe(); }, 500);
   },
   close() {
     $("view3d").style.display = "none";

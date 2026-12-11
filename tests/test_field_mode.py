@@ -242,3 +242,63 @@ def test_3d_input_validation():
         F.plan(_req3d(-1.0, None))
     with pytest.raises(ValueError, match="max_altitude_m"):
         F.plan(_req3d(2.0, None, max_altitude_m=2.0))
+
+
+# ---------------------------------------------------------------- 신뢰수준 · 바람 불확실성 · 현장 기상
+def test_confidence_level_widens_upper_bound_and_wind_info_narrows_it():
+    up = {}
+    for c in (80, 90, 95, 99):
+        r = F.plan(_ex(confidence_pct=c))
+        b = r["battery"]
+        up[c] = b["predicted_mah_p95"]
+        assert b["confidence"]["level_pct"] == c and r["decision"]["confidence_pct"] == c
+        assert f"신뢰수준 {c} %" in r["decision"]["reason"]
+    assert up[80] < up[90] < up[95] < up[99]
+    base = F.plan(_ex())                                   # 바람 모름 (±3 m/s)
+    assert base["battery"]["confidence"]["wind_source"] == "unknown" and any("바람 정보 없음" in w for w in base["warnings"])
+    # 11/27 실측 9회의 오차 (−6.5 ~ +7.7 %) 를 95 % 상한이 덮는다
+    assert base["battery"]["confidence"]["margin_pct_of_pred"] >= 7.7
+    w = dict(speed_ms=0.0, from_deg=0.0)
+    fc = F.plan(_ex(wind=dict(w, source="forecast")))
+    vh = F.plan(_ex(wind=dict(w, source="vehicle")))
+    m = lambda r: r["battery"]["confidence"]["margin_mah"]  # noqa: E731
+    assert m(vh) < m(fc) < m(base)                          # 바람을 잘 알수록 여유가 준다
+    assert fc["battery"]["confidence"]["wind_uncertainty_ms"] == 1.9
+    gust = F.plan(_ex(wind=dict(w, source="vehicle", gust_ms=8.0)))
+    assert gust["battery"]["confidence"]["wind_uncertainty_ms"] == 4.0   # 돌풍이 크면 넓게
+    with pytest.raises(ValueError, match="confidence_pct"):
+        F.plan(_ex(confidence_pct=30))
+    with pytest.raises(ValueError, match="source"):
+        F.plan(_ex(wind=dict(w, source="guess")))
+
+
+def test_confidence_decides_go_no_go_near_reserve():
+    """예비 20 % 근처: 같은 임무가 신뢰수준 80 % 에서는 가능, 99 % 에서는 불가. 예비를 지킬 확률이 함께 나온다."""
+    r95 = F.plan(_ex())
+    need = r95["battery"]["predicted_mah_p95"]
+    start = 2000.0 + need + 2.0                       # 95 % 상한으로 겨우 가능
+    lo = F.plan(_ex(battery=dict(remaining_mah=start), confidence_pct=80))
+    mid = F.plan(_ex(battery=dict(remaining_mah=start), confidence_pct=95))
+    hi = F.plan(_ex(battery=dict(remaining_mah=start), confidence_pct=99))
+    assert lo["decision"]["go"] and mid["decision"]["go"] and not hi["decision"]["go"]
+    p = mid["decision"]["reserve_kept_prob_pct"]
+    assert 95.0 <= p < 97.0
+    assert F.plan(_ex())["decision"]["reserve_kept_prob_pct"] == 99.9
+    assert abs(F._t_cdf(F._t_quantile(0.95, 8), 8) - 0.95) < 1e-6 and abs(F._t_quantile(0.95, 8) - 1.8595) < 1e-3
+
+
+def test_fetch_weather_parses_and_scales_to_altitude():
+    seen = {}
+
+    def fake(url):
+        seen["url"] = url
+        return json.dumps(dict(timezone="Asia/Seoul", current=dict(time="2026-12-11T14:00", wind_speed_10m=4.0, wind_direction_10m=230,
+                                                                    wind_gusts_10m=7.0, temperature_2m=8.0),
+                               minutely_15=dict(wind_speed_10m=[4.0, 4.5, 3.5, None], wind_gusts_10m=[7.0, 8.0, 6.0, None]))).encode()
+    w = F.fetch_weather(35.02061234, 128.38912345, 3.0, _open=fake)
+    assert "latitude=35.02&" in seen["url"] and "longitude=128.39&" in seen["url"]        # 좌표는 약 1 km 로 줄여 보냄
+    k = math.log(3.0 / 0.05) / math.log(10.0 / 0.05)
+    assert w["speed_ms"] == round(4.0 * k, 1) and w["from_deg"] == 230 and w["gust_ms"] == round(7.0 * k, 1)
+    assert w["source"] == "forecast" and w["uncertainty_ms"] == 1.9 and w["next_2h"]["speed_max_ms"] == round(4.5 * k, 1)
+    r = F.plan(_ex(wind={k2: w[k2] for k2 in ("speed_ms", "from_deg", "gust_ms", "source", "uncertainty_ms")}))
+    assert r["battery"]["confidence"]["wind_source"] == "forecast"

@@ -27,7 +27,7 @@ function setBase(k) {
   if (base) base.addTo(map);
   $("map").style.background = k === "none" ? "#E9EEF1" : "";
 }
-$("base").onchange = (e) => { setBase(e.target.value); localStorage.setItem(KEY + "-base", e.target.value); };
+$("base").onchange = (e) => { setBase(e.target.value); localStorage.setItem(KEY + "-base", e.target.value); if (window.View3D) window.View3D.refresh(); };
 L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
 map.on("mousemove", (e) => { $("coord").textContent = `${e.latlng.lat.toFixed(8)}, ${e.latlng.lng.toFixed(8)}`; });
 
@@ -213,8 +213,12 @@ function buildRequest() {
   const mah = parseFloat($("batMah").value);
   if (Number.isFinite(mah)) r.battery.remaining_mah = mah; else r.battery.remaining_pct = num("batPct", 100);
   if (S.fly) r.flyable_area = S.fly;
-  if ($("windOn").checked) {
-    r.wind = { speed_ms: num("ws", 0), from_deg: num("wd", 0) };
+  r.confidence_pct = num("conf", 95);
+  const src = $("windSrc").value;
+  if (src === "manual" || WX.ok) {
+    r.wind = { speed_ms: num("ws", 0), from_deg: num("wd", 0), source: src === "manual" ? (WX.loadedSource || "manual") : WX.source };
+    const u = parseFloat($("wu").value);
+    if (Number.isFinite(u)) r.wind.uncertainty_ms = u;
     const g = parseFloat($("wg").value);
     if (Number.isFinite(g)) r.wind.gust_ms = g;
   }
@@ -235,8 +239,12 @@ function loadRequest(r) {
   $("snap").checked = !!r.snap_goal; $("hex").checked = r.hex_hybrid !== false;
   const v = r.vehicle || {}; set("rad", v.radius_m ?? 0.52); set("trk", v.tracking_error_m ?? 0.5);
   set("vMargin", r.vertical_margin_m ?? 2); set("maxAlt", r.max_altitude_m ?? 30); $("climbOver").checked = r.climb_over !== false;
-  $("windOn").checked = !!r.wind;
-  if (r.wind) { set("ws", r.wind.speed_ms); set("wd", r.wind.from_deg); $("wg").value = r.wind.gust_ms ?? ""; }
+  // 저장된 요청의 바람은 그 값 그대로 (다시 받지 않음). 바람이 없는 요청은 쓰던 방식 (기본: 현장 기상 자동)
+  $("windSrc").value = r.wind ? "manual" : (localStorage.getItem(KEY + "-wind") || "auto");
+  WX.ok = false; WX.loadedSource = r.wind ? (r.wind.source || "manual") : null;
+  if (r.wind) { set("ws", r.wind.speed_ms); set("wd", r.wind.from_deg); $("wg").value = r.wind.gust_ms ?? ""; $("wu").value = r.wind.uncertainty_ms ?? ""; }
+  set("conf", r.confidence_pct ?? 95);
+  windUi();
   S.result = null; gResult.clearLayers(); showResult();
   changed(); fitAll();
 }
@@ -262,8 +270,60 @@ function showTab(t) {
 document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 
 // ------------------------------------------------------------------ 계획
+// ------------------------------------------------------------------ 바람: 현장 기상 · 기체 추정
+const WX = { ok: false, source: null, loadedSource: null, at: 0, key: "" };
+const SRC_NAME = { forecast: "현장 기상 예보", vehicle: "기체 추정", manual: "직접 입력", measured: "현장 측정", unknown: "모름" };
+function windUi(msg) {
+  const src = $("windSrc").value;
+  $("windRows").style.display = src === "none" ? "none" : "";
+  ["ws", "wd", "wg"].forEach((id) => ($(id).readOnly = src === "auto" || src === "vehicle"));
+  $("bWx").style.display = src === "auto" || src === "vehicle" ? "" : "none";
+  if (msg !== undefined) $("wxInfo").innerHTML = msg;
+  else if (src === "none") $("wxInfo").textContent = "바람을 모르는 것으로 보고 평균 0, 불확실성 ±3 m/s 로 상한을 계산합니다.";
+  else if (src === "manual") $("wxInfo").textContent = "현장 풍속계나 기상 정보의 값을 넣으세요 (비행 고도 기준).";
+  else if (!WX.ok) $("wxInfo").textContent = src === "auto" ? "▶ 경로 계획을 누르면 출발점의 지금 바람을 받아 옵니다 (인터넷 필요)." : "⑤ 에서 기체에 연결하면 기체가 추정한 바람을 씁니다 (EKF 바람 추정이 켜져 있어야 함).";
+}
+async function fetchWind(force) {
+  const src = $("windSrc").value;
+  WX.loadedSource = null;
+  if (src === "vehicle") {
+    const v = typeof window.vehicleNow === "function" ? window.vehicleNow() : null;
+    if (v && v.wind && v.wind.speed != null) {
+      $("ws").value = v.wind.speed.toFixed(1); $("wd").value = Math.round(v.wind.dir); $("wg").value = "";
+      WX.ok = true; WX.source = "vehicle";
+      windUi(`기체 추정 바람 <b>${v.wind.speed.toFixed(1)} m/s · ${Math.round(v.wind.dir)}°</b> (불확실성 ±1.0 m/s)`);
+    } else { WX.ok = false; windUi("기체 추정 바람이 없습니다 (연결 안 됨 또는 EKF 바람 추정 꺼짐). 바람 모름으로 계획합니다."); }
+    return;
+  }
+  if (src !== "auto") return;
+  if (!S.start) { WX.ok = false; windUi("출발점을 정하면 그 좌표의 바람을 받습니다."); return; }
+  const key = `${S.start[0].toFixed(2)},${S.start[1].toFixed(2)},${num("alt", 10)}`;
+  if (!force && WX.ok && WX.source === "forecast" && WX.key === key && Date.now() - WX.at < 10 * 60e3) return;   // 10분 안에는 다시 받지 않음
+  windUi("현장 기상 받는 중…");
+  try {
+    const rs = await fetch(`/api/field/weather?lat=${S.start[0].toFixed(2)}&lon=${S.start[1].toFixed(2)}&alt=${num("alt", 10)}`);
+    const js = await rs.json();
+    if (!js.ok) throw new Error(js.error);
+    const w = js.weather;
+    $("ws").value = w.speed_ms; $("wd").value = w.from_deg; $("wg").value = w.gust_ms ?? "";
+    WX.ok = true; WX.source = "forecast"; WX.at = Date.now(); WX.key = key;
+    const n = w.next_2h;
+    windUi(`현장 기상 <b>${w.speed_ms} m/s · ${w.from_deg}°</b>${w.gust_ms != null ? ` · 돌풍 ${w.gust_ms}` : ""} (${(w.time || "").replace("T", " ")} 기준, 고도 ${w.altitude_m} m)` +
+      (n ? ` · 앞으로 2시간 ${n.speed_min_ms}–${n.speed_max_ms} m/s` : "") + ` · 불확실성 ±${w.uncertainty_ms} m/s<br>${esc(w.provider)}`);
+  } catch (e) {
+    WX.ok = false;
+    windUi(`현장 기상을 받지 못했습니다 (${esc(e.message || "인터넷 연결 확인")}). 바람 모름(±3 m/s)으로 계획합니다. 풍속계가 있으면 '직접 입력' 을 쓰세요.`);
+  }
+}
+$("windSrc").onchange = () => { WX.ok = false; WX.loadedSource = null; localStorage.setItem(KEY + "-wind", $("windSrc").value); windUi(); changed(); };
+$("conf").onchange = () => changed();
+$("bWx").onclick = async () => { await fetchWind(true); changed(); };
+$("windSrc").value = localStorage.getItem(KEY + "-wind") || "auto";
+
 async function runPlan() {
   if (!S.start || !S.goal) { showTab("t2"); alert("출발점과 목적지를 먼저 정하세요."); return; }
+  $("bPlan").disabled = true; $("bPlan").textContent = "계획 중…";
+  await fetchWind(false);
   const req = buildRequest();
   $("bPlan").disabled = true; $("bPlan").textContent = "계획 중…";
   try {
@@ -327,6 +387,15 @@ function showResult() {
   ["dWp", "dFence", "dCsv", "dJson"].forEach((id) => ($(id).disabled = S.stale));
   $("rMah").textContent = b.predicted_mah.toFixed(0);
   $("rMah95").textContent = b.predicted_mah_p95.toFixed(0);
+  const cf = b.confidence;
+  if (cf) {
+    $("rMah95L").textContent = `상한 · 신뢰수준 ${cf.level_pct} % (mAh)`;
+    const w = r.wind;
+    $("confBox").innerHTML = `<b>신뢰수준 ${cf.level_pct} %</b>: 예측 ${b.predicted_mah.toFixed(0)} + 여유 ${cf.margin_mah.toFixed(0)} mAh (+${cf.margin_pct_of_pred} %) ` +
+      `= 모델 오차 ±${cf.sd_model_mah.toFixed(0)} · 바람 ±${cf.sd_wind_mah.toFixed(0)} mAh (1σ) · ` +
+      `바람: ${SRC_NAME[cf.wind_source] || cf.wind_source}${w ? ` ${w.speed_ms} m/s ${Math.round(w.from_deg)}°` : ""} ±${cf.wind_uncertainty_ms} m/s · ` +
+      `예비 ${b.reserve_pct} % 를 지킬 확률 <b>${cf.reserve_kept_prob_pct >= 99.9 ? "99.9 % 이상" : cf.reserve_kept_prob_pct + " %"}</b>`;
+  }
   $("rEnd").textContent = b.end_pct_p95.toFixed(1) + " %";
   const t = r.time_s; $("rTime").textContent = t >= 60 ? `${Math.floor(t / 60)}분 ${Math.round(t % 60)}초` : `${t.toFixed(0)}초`;
   $("rLen").textContent = r.length_m.toFixed(0) + " m";
@@ -396,6 +465,35 @@ $("bReset").onclick = () => {
   gResult.clearLayers(); showResult(); changed(); showTab("t1");
 };
 
+// ------------------------------------------------------------------ 내 위치 (PC·태블릿의 위치, 선택)
+const ME = { on: false, watch: null, pos: null, layer: L.layerGroup().addTo(map), first: true };
+window.myPos = () => (ME.on ? ME.pos : null);
+function drawMe() {
+  ME.layer.clearLayers();
+  if (!ME.on || !ME.pos) return;
+  const p = [ME.pos.lat, ME.pos.lon];
+  L.circle(p, { radius: ME.pos.acc, color: "#2F6FED", weight: 1, fillColor: "#2F6FED", fillOpacity: 0.08, interactive: false }).addTo(ME.layer);
+  L.circleMarker(p, { radius: 6, color: "#fff", weight: 2, fillColor: "#2F6FED", fillOpacity: 1 }).addTo(ME.layer)
+    .bindTooltip(`내 위치 (오차 약 ${ME.pos.acc.toFixed(0)} m)`);
+}
+$("bMe").onclick = () => {
+  if (ME.on) {
+    ME.on = false; if (ME.watch != null) navigator.geolocation.clearWatch(ME.watch);
+    ME.watch = null; ME.pos = null; $("bMe").textContent = "내 위치 표시"; drawMe(); return;
+  }
+  if (!navigator.geolocation) { alert("이 브라우저는 위치를 알려 주지 않습니다."); return; }
+  ME.on = true; ME.first = true; $("bMe").textContent = "내 위치 찾는 중…";
+  ME.watch = navigator.geolocation.watchPosition((g) => {
+    ME.pos = { lat: g.coords.latitude, lon: g.coords.longitude, acc: g.coords.accuracy || 0 };
+    $("bMe").textContent = `내 위치 끄기 (±${ME.pos.acc.toFixed(0)} m)`;
+    drawMe();
+    if (ME.first) { ME.first = false; if (!S.start && !S.zones.length && !S.fly) map.setView([ME.pos.lat, ME.pos.lon], 18); }
+  }, (e) => {
+    ME.on = false; ME.watch = null; $("bMe").textContent = "내 위치 표시";
+    alert("현재 위치를 받지 못했습니다" + (e.code === 1 ? " (브라우저에서 위치 사용을 허용해야 합니다)." : " (PC 에 위치 장치·인터넷이 없을 수 있습니다)."));
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+};
+
 // ------------------------------------------------------------------ 시작
 (async function init() {
   const b = localStorage.getItem(KEY + "-base") || "esri";
@@ -406,4 +504,6 @@ $("bReset").onclick = () => {
   } catch (e) { $("srv").textContent = "서버 연결 안 됨"; $("srv").className = "bad"; }
   const saved = localStorage.getItem(KEY);
   if (saved) { try { loadRequest(JSON.parse(saved)); } catch (e) { changed(); } } else changed();
+  // 바람 정보 방식은 저장된 요청과 따로 기억한다 (기본: 현장 기상 자동)
+  $("windSrc").value = localStorage.getItem(KEY + "-wind") || "auto"; WX.ok = false; windUi();
 })();
