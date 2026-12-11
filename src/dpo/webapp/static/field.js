@@ -394,7 +394,15 @@ function showResult() {
     $("confBox").innerHTML = `<b>신뢰수준 ${cf.level_pct} %</b>: 예측 ${b.predicted_mah.toFixed(0)} + 여유 ${cf.margin_mah.toFixed(0)} mAh (+${cf.margin_pct_of_pred} %) ` +
       `= 모델 오차 ±${cf.sd_model_mah.toFixed(0)} · 바람 ±${cf.sd_wind_mah.toFixed(0)} mAh (1σ) · ` +
       `바람: ${SRC_NAME[cf.wind_source] || cf.wind_source}${w ? ` ${w.speed_ms} m/s ${Math.round(w.from_deg)}°` : ""} ±${cf.wind_uncertainty_ms} m/s · ` +
-      `예비 ${b.reserve_pct} % 를 지킬 확률 <b>${cf.reserve_kept_prob_pct >= 99.9 ? "99.9 % 이상" : cf.reserve_kept_prob_pct + " %"}</b>`;
+      `예비 ${b.reserve_pct} % 를 지킬 확률 <b>${cf.reserve_kept_prob_pct >= 99.9 ? "99.9 % 이상" : cf.reserve_kept_prob_pct + " %"}</b>` +
+      (() => {
+        const ex = r.extrapolation; if (!ex) return "";
+        const big = ex.items.reduce((p, c) => (c.ratio > p.ratio ? c : p));
+        const add = (cf.sag_mah >= 0.5 ? ` · 전압 강하 +${cf.sag_mah.toFixed(0)} mAh` : "") + (cf.sd_coef_mah >= 0.5 ? ` · 바람 기울기 ±${cf.sd_coef_mah.toFixed(0)} mAh` : "");
+        return ex.within
+          ? `<br><span class="hint">검증 범위 안: ${esc(big.label)} ${big.value} ${big.unit} (11/27 실측 최대 ${big.limit} ${big.unit} 의 ${big.ratio.toFixed(2)}배)${add}</span>`
+          : `<br><b style="color:#C46A00">외삽 ${ex.factor.toFixed(1)}배</b>: ${ex.beyond.map(esc).join(" · ")} 이(가) 11/27 실측 범위 밖 (${esc(big.label)} ${big.value} ${big.unit} / 실측 최대 ${big.limit} ${big.unit})${add} – 실비행 검증 전`;
+      })();
   }
   $("rEnd").textContent = b.end_pct_p95.toFixed(1) + " %";
   const t = r.time_s; $("rTime").textContent = t >= 60 ? `${Math.floor(t / 60)}분 ${Math.round(t % 60)}초` : `${t.toFixed(0)}초`;

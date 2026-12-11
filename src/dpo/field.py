@@ -58,7 +58,50 @@ X650_FIELD = dict(
     err_sd=0.047, err_n=9,
     # 바람 불확실성 (성분별 표준편차 m/s). forecast: 11/27 9회에서 Open-Meteo 예보와 기체 자세로 추정한 바람의 차이 1.86 m/s
     wind_sd=dict(forecast=1.9, vehicle=1.0, measured=1.0, manual=1.5, unknown=3.0),
+    # ---- 외삽 (scripts/extrapolation_x650.py → results/extrapolation_x650.json)
+    # 바람 항 기울기의 표준오차: 비행 단위 부트스트랩 0.027 (95 % 구간 −0.198 … −0.098) 과,
+    # 바람을 자세로 추정했을 때의 기울기(−0.087)와의 차이 절반을 제곱합 → 0.039
+    rate_per_va_se=0.039,
+    # 11/27 자료가 덮는 범위. 이 밖은 외삽: 구간 길이·순항 시간·비행 시간·한 비행의 잔량 사용·대기속도
+    valid_ext=dict(leg_m=108.9, cruise_s=77.0, air_s=120.1, soc_used_pct=6.9, va=(2.3, 9.7)),
+    # 전압 강하: 11/27 비행의 시동 전 전압 평균 24.44 V (23.88–25.0 V). 시동 전 전압이 1 V 낮으면 소모율 +0.50 mAh/s
+    # (95 % 구간 0.10–0.80; 전력이 같다는 가정의 기대값 0.24). 잔량을 많이 쓰는 긴 임무는 평균 전압이 더 낮다 →
+    # 임무 평균 잔량의 휴지 전압이 volt_cal 보다 낮으면 [volt_cal / 전압 − 1] 만큼 상한에 더한다 (전력 일정 가정, 한쪽 방향만)
+    volt_cal=24.44, cells=6,
 )
+
+# LiPo 셀 휴지 전압 → 잔량 % (일반 표). field_ops 의 배터리 대조와 같은 표
+LIPO_OCV = [(3.27, 0), (3.61, 5), (3.69, 10), (3.71, 15), (3.73, 20), (3.75, 25), (3.77, 30), (3.79, 35), (3.80, 40), (3.82, 45),
+            (3.84, 50), (3.85, 55), (3.87, 60), (3.91, 65), (3.95, 70), (3.98, 75), (4.02, 80), (4.08, 85), (4.11, 90), (4.15, 95), (4.20, 100)]
+
+
+def cell_volt(pct):
+    """잔량 % → 셀 휴지 전압 [V] (LIPO_OCV 의 역)."""
+    pct = min(100.0, max(0.0, pct))
+    for (v0, p0), (v1, p1) in zip(LIPO_OCV, LIPO_OCV[1:]):
+        if pct <= p1:
+            return v0 + (v1 - v0) * (pct - p0) / (p1 - p0)
+    return LIPO_OCV[-1][0]
+
+
+def extrapolation(legs_m, pr, m=X650_FIELD):
+    """예측이 11/27 자료 범위를 얼마나 벗어나는가.  반환: items[{key, label, value, limit, ratio, unit}], factor(가장 큰 배수), beyond[label]."""
+    ve = m["valid_ext"]
+    it = [dict(key="leg_m", label="구간 길이", value=max(legs_m) if legs_m else 0.0, limit=ve["leg_m"], unit="m"),
+          dict(key="cruise_s", label="순항 시간", value=pr["cruise_s"], limit=ve["cruise_s"], unit="s"),
+          dict(key="air_s", label="비행 시간", value=pr["airborne_s"], limit=ve["air_s"], unit="s"),
+          dict(key="soc_used_pct", label="한 비행의 잔량 사용", value=100.0 * pr["mah_total"] / m["capacity_mah"], limit=ve["soc_used_pct"], unit="%")]
+    for x in it:
+        x["ratio"] = x["value"] / x["limit"]
+    va = pr.get("leg_airspeed")
+    if va:
+        # 높은 쪽만 본다: 최소 전력 속도(약 12 m/s) 위에서는 전력이 다시 늘어 선형식이 적게 본다.
+        # 낮은 쪽(뒷바람으로 대기속도가 작을 때)은 선형식이 호버 실측(약 6.1 mAh/s)보다 크게 보므로 안전한 쪽이다.
+        hi = ve["va"][1]
+        it.append(dict(key="va", label="대기속도", value=max(va), limit=hi, unit="m/s", ratio=max(va) / hi))
+    for x in it:
+        x["value"], x["ratio"] = round(x["value"], 1), round(x["ratio"], 2)
+    return dict(items=it, factor=max(x["ratio"] for x in it), beyond=[x["label"] for x in it if x["ratio"] > 1.0])
 
 LIMITS = dict(speed=(1.0, 10.0), alt=(2.0, 30.0), margin=(0.0, 50.0), extent_m=2000.0, zones=50, vertices=200, height=120.0, vmargin=(0.5, 20.0))
 
@@ -123,7 +166,7 @@ _GH5 = ((0.0, 0.5333333333), (1.3556261800, 0.2220759220), (-1.3556261800, 0.222
         (2.8569700139, 0.0112574113), (-2.8569700139, 0.0112574113))      # 가우스-에르미트 5점 (표준정규)
 
 
-def predict(legs_m, alt, speed, end="rtl", m=X650_FIELD, headings=None, wind=None, conf=95.0, wind_sd=None):
+def predict(legs_m, alt, speed, end="rtl", m=X650_FIELD, headings=None, wind=None, conf=95.0, wind_sd=None, soc_start_pct=None):
     """미션 하나의 예상 시간·소모.  legs_m: 수평 구간 길이 [m] 목록 (이륙 지점에서 시작).
     end: 'rtl' (마지막 경로점이 홈 위, RTL 로 착륙) | 'land' (마지막 경로점에서 NAV_LAND).
     headings·wind 를 주면 구간마다 대기속도로 순항 소모율을 고친다 (바람 0 이면 주지 않은 것과 같다).
@@ -131,7 +174,10 @@ def predict(legs_m, alt, speed, end="rtl", m=X650_FIELD, headings=None, wind=Non
     신뢰수준 conf [%] 의 소모 상한 (mah_p95 – 이름은 예전 그대로, 값은 conf 의 상한):
       모델 오차  실측 9회의 오차 표준편차 err_sd 로 t 분포(자유도 8) 예측구간
       바람 오차  wind_sd [m/s, 성분별] 를 주면 바람 벡터를 평균 wind · 표준편차 wind_sd 의 정규분포로 보고 소모의 퍼짐을 계산
-      상한 = 평균 + t(conf) × √(모델² + 바람²)"""
+      기울기     바람 항 기울기(rate_per_va)의 표준오차 × Σ 구간 시간 × (대기속도 − 설정 속도)
+      상한 = 평균 + 전압 강하 + t(conf) × √(모델² + 바람² + 기울기²)
+    soc_start_pct 를 주면 임무 평균 잔량의 전압이 11/27 평균보다 낮을 때 그만큼(전력 일정 가정) 상한에 더한다.
+    extrap: 11/27 자료 범위를 벗어나는 정도 (extrapolation)."""
     out = _predict0(legs_m, alt, speed, end, m, headings, wind)
     total = out["mah_total"]
     mean_w, sd_w = total, 0.0
@@ -143,12 +189,21 @@ def predict(legs_m, alt, speed, end="rtl", m=X650_FIELD, headings=None, wind=Non
         sd_w = math.sqrt(max(0.0, sum(w * (v - mean_w) ** 2 for w, v in vals)))
     nu = m["err_n"] - 1
     sd_m = m["err_sd"] * math.sqrt(1 + 1 / m["err_n"]) * total
-    sd = math.hypot(sd_m, sd_w)
+    sd_c = 0.0
+    if out["leg_airspeed"]:
+        sd_c = m["rate_per_va_se"] * abs(sum(t * (v - speed) for t, v in zip(out["leg_s"], out["leg_airspeed"])))
+    sd = math.sqrt(sd_m ** 2 + sd_w ** 2 + sd_c ** 2)
     center = max(total, mean_w)
+    sag, soc_mean = 0.0, None
+    if soc_start_pct is not None:
+        soc_mean = max(0.0, soc_start_pct - 50.0 * center / m["capacity_mah"])
+        sag = max(0.0, m["volt_cal"] / (cell_volt(soc_mean) * m["cells"]) - 1.0) * (center - m["ground_mah"])
+        center += sag
     tq = _t_quantile(min(max(conf, 50.0), 99.9) / 100.0, nu)
     out["mah_p95"] = center + tq * sd
     out["conf"] = dict(level_pct=conf, upper_mah=out["mah_p95"], center_mah=center, sd_mah=sd, sd_model_mah=sd_m, sd_wind_mah=sd_w,
-                       wind_sd_ms=wind_sd, t=tq, dof=nu)
+                       sd_coef_mah=sd_c, sag_mah=sag, soc_mean_pct=soc_mean, wind_sd_ms=wind_sd, t=tq, dof=nu)
+    out["extrap"] = extrapolation(legs_m, out, m)
     return out
 
 
@@ -585,7 +640,8 @@ def _plan2d(r: Request) -> dict:
     full = path + path[-2::-1] if r.round_trip else path
     legs = [math.dist(a, b) for a, b in zip(full[:-1], full[1:])]
     hdgs = [(math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) + 360) % 360 for a, b in zip(full[:-1], full[1:])]
-    pr = predict(legs, r.alt, r.speed, end="rtl" if r.round_trip else "land", headings=hdgs, wind=r.wind, conf=r.conf, wind_sd=r.wind_sd)
+    pr = predict(legs, r.alt, r.speed, end="rtl" if r.round_trip else "land", headings=hdgs, wind=r.wind, conf=r.conf, wind_sd=r.wind_sd,
+                 soc_start_pct=100.0 * r.remaining_mah / r.capacity_mah)
     # 검증 범위
     lo, hi = X650_FIELD["valid"]["speed"]
     if not lo <= r.speed <= hi:
@@ -613,6 +669,13 @@ def _plan2d(r: Request) -> dict:
     p_keep = prob_within(r.remaining_mah - r.capacity_mah * r.reserve_pct / 100.0, cf)
     decision = dict(go=go, word="가능" if go else "불가", confidence_pct=r.conf, reserve_kept_prob_pct=round(min(p_keep, 99.9), 1),
                     reason=(f"신뢰수준 {r.conf:g} % 상한 소모 후 잔량 {pct(rem_after95):.1f} % {'≥' if go else '<'} 예비 {r.reserve_pct:g} %"))
+    ex = pr["extrap"]
+    if ex["beyond"]:
+        big = max(ex["items"], key=lambda x: x["ratio"])
+        warn.append(f"외삽: {' · '.join(ex['beyond'])} 이(가) 11/27 실측 범위 밖입니다 ({big['label']} {big['value']:g} {big['unit']} = 실측 최대 "
+                    f"{big['limit']:g} {big['unit']} 의 {big['ratio']:.1f}배). 소모율이 긴 구간에서도 같다는 가정은 아직 실비행으로 확인되지 않았습니다"
+                    + (f" – 상한에 전압 강하 +{cf['sag_mah']:.0f} mAh" if cf["sag_mah"] >= 0.5 else "")
+                    + (f", 바람 기울기 불확실성 ±{cf['sd_coef_mah']:.0f} mAh 반영" if cf["sd_coef_mah"] >= 0.5 else ""))
     if r.wind_source == "unknown":
         warn.append(f"바람 정보 없음: 평균 0, 불확실성 ±{r.wind_sd:g} m/s 로 상한에 반영했습니다 (현장 기상을 받으면 상한이 좁아집니다)")
     names = [z.name for z in r.zones]
@@ -648,9 +711,13 @@ def _plan2d(r: Request) -> dict:
                                      margin_mah=round(cf["upper_mah"] - pr["mah_total"], 1),
                                      margin_pct_of_pred=round(100 * (cf["upper_mah"] / pr["mah_total"] - 1), 1),
                                      sd_model_mah=round(cf["sd_model_mah"], 1), sd_wind_mah=round(cf["sd_wind_mah"], 1),
+                                     sd_coef_mah=round(cf["sd_coef_mah"], 1), sag_mah=round(cf["sag_mah"], 1),
                                      wind_source=r.wind_source, wind_uncertainty_ms=r.wind_sd,
                                      reserve_kept_prob_pct=round(min(p_keep, 99.9), 1),
-                                     note="상한 = 예측 + t × √(모델 오차² + 바람 불확실성²). 모델 오차는 11/27 실측 9회 (표준편차 4.7 %, 자유도 8)")),
+                                     note="상한 = 예측 + 전압 강하 + t × √(모델 오차² + 바람 불확실성² + 바람 기울기 불확실성²). "
+                                          "모델 오차는 11/27 실측 9회 (표준편차 4.7 %, 자유도 8)")),
+        extrapolation=dict(items=ex["items"], factor=round(ex["factor"], 2), beyond=ex["beyond"], within=not ex["beyond"],
+                           note="11/27 자료가 덮는 범위 대비 배수. 1 을 넘으면 외삽 (results/extrapolation_x650.json)"),
         decision=decision,
         clearance=dict(planned_min_m=clear, required_m=need,
                        note="계획 경로(기체 중심)와 금지구역 경계 사이 최소 거리. 필요값 = 여유거리 + 경로 이탈 + 기체 반경"),

@@ -274,9 +274,10 @@ def test_confidence_level_widens_upper_bound_and_wind_info_narrows_it():
 
 def test_confidence_decides_go_no_go_near_reserve():
     """예비 20 % 근처: 같은 임무가 신뢰수준 80 % 에서는 가능, 99 % 에서는 불가. 예비를 지킬 확률이 함께 나온다."""
-    r95 = F.plan(_ex())
-    need = r95["battery"]["predicted_mah_p95"]
-    start = 2000.0 + need + 2.0                       # 95 % 상한으로 겨우 가능
+    start = 2400.0
+    for _ in range(4):                                # 잔량이 낮으면 전압 강하 몫이 상한에 더해지므로 그 잔량에서의 상한으로 맞춘다
+        need = F.plan(_ex(battery=dict(remaining_mah=start)))["battery"]["predicted_mah_p95"]
+        start = 2000.0 + need + 2.0                   # 95 % 상한으로 겨우 가능
     lo = F.plan(_ex(battery=dict(remaining_mah=start), confidence_pct=80))
     mid = F.plan(_ex(battery=dict(remaining_mah=start), confidence_pct=95))
     hi = F.plan(_ex(battery=dict(remaining_mah=start), confidence_pct=99))
@@ -302,3 +303,29 @@ def test_fetch_weather_parses_and_scales_to_altitude():
     assert w["source"] == "forecast" and w["uncertainty_ms"] == 1.9 and w["next_2h"]["speed_max_ms"] == round(4.5 * k, 1)
     r = F.plan(_ex(wind={k2: w[k2] for k2 in ("speed_ms", "from_deg", "gust_ms", "source", "uncertainty_ms")}))
     assert r["battery"]["confidence"]["wind_source"] == "forecast"
+
+
+def test_extrapolation_flag_and_extra_margin_on_long_route():
+    """11/27 범위 안의 예시는 외삽이 아니고, 긴 편도는 외삽으로 표시되며 전압 강하·기울기 불확실성이 상한에 들어간다."""
+    short = F.plan(F.parse_request(F.EXAMPLE))
+    assert short["extrapolation"]["within"] and short["extrapolation"]["factor"] <= 1.0
+    assert short["battery"]["confidence"]["sag_mah"] == 0.0
+    assert not any(w.startswith("외삽") for w in short["warnings"])
+    # 긴 편도 1.5 km, 바람(예보) 있음
+    lat, lon = F.EXAMPLE["start"]
+    req = dict(start=[lat, lon], goal=[lat + 1500 / 111320.0, lon], max_speed_ms=5, altitude_m=10, round_trip=False,
+               battery=dict(remaining_pct=60, capacity_mah=10000), wind=dict(speed_ms=4, from_deg=180, source="forecast"))
+    r = F.plan(F.parse_request(req))
+    ex, cf = r["extrapolation"], r["battery"]["confidence"]
+    assert not ex["within"] and ex["factor"] > 5 and "구간 길이" in ex["beyond"]
+    assert cf["sag_mah"] > 0 and cf["sd_coef_mah"] > 0
+    assert any(w.startswith("외삽") for w in r["warnings"])
+    # 같은 임무를 완충 배터리로 하면 전압 강하 몫이 줄어든다
+    r2 = F.plan(F.parse_request(dict(req, battery=dict(remaining_pct=100, capacity_mah=10000))))
+    assert r2["battery"]["confidence"]["sag_mah"] < cf["sag_mah"]
+    assert r2["battery"]["predicted_mah"] == r["battery"]["predicted_mah"]
+
+
+def test_cell_volt_inverts_ocv_table():
+    assert abs(F.cell_volt(100) - 4.20) < 1e-9 and abs(F.cell_volt(50) - 3.84) < 1e-9 and abs(F.cell_volt(0) - 3.27) < 1e-9
+    assert F.cell_volt(20) < F.cell_volt(60) < F.cell_volt(90)

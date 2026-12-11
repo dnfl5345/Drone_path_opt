@@ -79,7 +79,8 @@ class FlightPlan:
         for L in self.legs:
             self.cum.append(self.cum[-1] + L)
         hd = [(math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) + 360) % 360 for a, b in zip(self.path[:-1], self.path[1:])]
-        self.pred = F.predict(self.legs, self.alt, self.speed, end=self.end, headings=hd, wind=self.wind, conf=self.conf, wind_sd=self.wind_sd)
+        self.pred = F.predict(self.legs, self.alt, self.speed, end=self.end, headings=hd, wind=self.wind, conf=self.conf, wind_sd=self.wind_sd,
+                              soc_start_pct=100.0 * self.start_mah / self.capacity if self.start_mah is not None else None)
         m = F.X650_FIELD
         # 예측 누적 소모 곡선: 진행 거리 s → (시간, mAh). 이륙 끝 = s 0, 마지막 경로점 = s 끝
         self.t_leg0 = [self.pred["takeoff_s"]]
@@ -815,8 +816,7 @@ def compare_mission(planned, got, tol_m=0.05):
 # =============================================================================== 배터리 초기 상태
 # LiPo 셀 휴지 전압 → 잔량 % (일반 표). 11/27 시동 직전 11회 (0.4–0.5 A, 비행 사이 몇 분 쉼) 에 대면
 # 기체 표시보다 2.2–4.5 %p 낮게 나옴 (평균 3.1) – 충분히 쉬지 않은 전압이라 낮은 쪽, 즉 안전한 쪽으로 틀림.
-LIPO_OCV = [(3.27, 0), (3.61, 5), (3.69, 10), (3.71, 15), (3.73, 20), (3.75, 25), (3.77, 30), (3.79, 35), (3.80, 40), (3.82, 45),
-            (3.84, 50), (3.85, 55), (3.87, 60), (3.91, 65), (3.95, 70), (3.98, 75), (4.02, 80), (4.08, 85), (4.11, 90), (4.15, 95), (4.20, 100)]
+LIPO_OCV = F.LIPO_OCV
 BATT_LIMITS = dict(rest_curr_a=2.0,      # 이보다 작은 전류에서만 휴지 전압으로 봄 (11/27 대기 0.4–0.5 A)
                    agree_pct=10.0,       # 기체 표시와 전압 추정이 이 안이면 기체 표시를 씀 (11/27 최대 4.5 %p 차)
                    cell_v=(3.0, 4.35))   # 셀 전압이 이 밖이면 셀 수 설정이 틀린 것으로 봄
